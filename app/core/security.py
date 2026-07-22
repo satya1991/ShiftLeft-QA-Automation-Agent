@@ -31,19 +31,32 @@ def verify_password(
 
 
 def create_access_token(
-        data:dict[str,Any],
-        expires_delta:timedelta|None=None,
-)->str:
+    data: dict[str, Any],
+    expires_delta: timedelta | None = None,
+) -> str:
     """
-    Create a signed JWT access token
+    Create a signed JWT access token.
     """
 
-    payload["exp"]=expire
+  
+    payload = data.copy()
 
-    encoded_jwt=jwt.encode(
+   
+    if expires_delta:
+        expire = datetime.now(timezone.utc) + expires_delta
+    else:
+        expire = datetime.now(timezone.utc) + timedelta(
+            minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
+        )
+
+  
+    payload["exp"] = expire
+
+   
+    encoded_jwt = jwt.encode(
         payload,
         settings.SECRET_KEY,
-        algorithms=settings.ALGORITHM
+        algorithm=settings.ALGORITHM,
     )
 
     return encoded_jwt
