@@ -7,12 +7,24 @@ from app.dependancies.database import get_db
 from app.schemas.user import UserCreate
 from app.schemas.user import UserResponse
 from app.services.user_service import user_service
+from app.dependancies.auth import get_current_user
 
 router=APIRouter(
     prefix="/users",
     tags=["Users"]
 )
 
+@router.get("/me",
+            response_model=UserResponse,
+            )
+def get_me(
+    current_user=Depends(get_current_user),
+):
+    """
+    Return the currently authenticated user.
+    """
+
+    return current_user
 
 @router.post(
     "/register",

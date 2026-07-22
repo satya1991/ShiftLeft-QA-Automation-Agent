@@ -41,9 +41,9 @@ class Settings(BaseSettings):
     # Jira
     # ==========================================================
 
-    JIRA_URL: str = ""
+    JIRA_BASE_URL: str = ""
     JIRA_EMAIL: str = ""
-    JIRA_TOKEN: str = ""
+    JIRA_API_TOKEN: str = ""
     JIRA_PROJECT_KEY: str = ""
 
     # ==========================================================
