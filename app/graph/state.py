@@ -1,4 +1,4 @@
-from typing import Annotated, TypedDict
+from typing import Annotated, Any, TypedDict
 
 from langgraph.graph.message import add_messages
 
@@ -6,6 +6,7 @@ from langgraph.graph.message import add_messages
 class WorkflowState(TypedDict):
     workflow_id: int | None
     story_id: int | None
+    thread_id: str | None
 
     jira_key: str | None
     project_key: str | None
@@ -13,15 +14,44 @@ class WorkflowState(TypedDict):
     user_prompt: str | None
 
     retrieved_context: str | None
+    context_analysis: dict[str, Any] | None
 
-    requirement_analysis: str | None
+    locator_contract: dict[str, Any] | None
 
-    test_cases: list[str]
+    bdd_test_cases: list[dict[str, Any]]
+    test_plan: dict[str, Any] | None
 
-    automation_code: str | None
+    dev_guidelines: dict[str, Any] | None
 
-    validation_report: str | None
+    human_approved: bool
+    human_feedback: str | None
+    feature_developed: bool
+    feature_package_uploaded: bool
+    feature_package_path: str | None
+    feature_package_name: str | None
+
+    qa_docker_image: str | None
+    qa_container_id: str | None
+    qa_container_name: str | None
+    qa_host_port: int | None
+    qa_container_port: int | None
+    qa_base_url: str | None
+    qa_env_ready: bool
+    qa_env_source: str | None
+
+    bug_fixed: bool
+    automation_approved: bool
+
+    automation_code: dict[str, Any] | None
+
+    validation_report: dict[str, Any] | None
+    validation_passed: bool
+
+    failure_analysis: dict[str, Any] | None
 
     execution_status: str
+    current_node: str | None
+    retry_count: int
+    error_message: str | None
 
     messages: Annotated[list, add_messages]

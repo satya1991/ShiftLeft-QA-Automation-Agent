@@ -1,0 +1,70 @@
+{
+  "key": "SCRUM-101",
+  "project": "ShiftLeft QA Platform",
+  "summary": "Implement User Login Page",
+  "description": "As a registered user, I want to log in with my email and password so that I can access my dashboard.\n\nAcceptance Criteria:\n1. Login form with email and password fields.\n2. Client-side email validation.\n3. Inline validation errors for empty/malformed fields.\n4. Redirect to /dashboard on success.\n5. Show 'Invalid email or password' on failure.\n6. Rate limit after 5 failed attempts.\n7. 'Forgot Password?' link.\n8. 'Remember Me' checkbox.",
+  "issue_type": "Story",
+  "status": "To Do",
+  "priority": "High",
+  "reporter": {
+    "account_id": "abc123",
+    "display_name": "Satya Parija",
+    "email": "satya@example.com",
+    "active": true
+  },
+  "assignee": {
+    "account_id": "def456",
+    "display_name": "Dev Engineer",
+    "email": "dev@example.com",
+    "active": true
+  },
+  "creator": {
+    "account_id": "abc123",
+    "display_name": "Satya Parija",
+    "email": "satya@example.com",
+    "active": true
+  },
+  "sprint": {
+    "id": "1",
+    "name": "Sprint 12",
+    "state": "active",
+    "start_date": "2026-07-21",
+    "end_date": "2026-08-01",
+    "goal": "Complete login and registration features"
+  },
+  "epic": "User Authentication",
+  "story_points": 5,
+  "comments": [
+    {
+      "id": "c001",
+      "author": {
+        "account_id": "abc123",
+        "display_name": "Satya Parija",
+        "email": "satya@example.com",
+        "active": true
+      },
+      "body": "Please ensure all fields have data-testid attributes for automation.",
+      "created": "2026-07-20T10:00:00Z",
+      "updated": "2026-07-20T10:00:00Z"
+    }
+  ],
+  "attachments": [],
+  "linked_issues": [
+    {
+      "key": "SCRUM-102",
+      "summary": "Implement Forgot Password Flow",
+      "issue_type": "Story",
+      "status": "To Do",
+      "relationship": "is blocked by"
+    }
+  ],
+  "metadata": {
+    "labels": ["authentication", "frontend", "mvp"],
+    "components": ["Web App"],
+    "fix_versions": ["1.0.0"],
+    "affected_versions": [],
+    "custom_fields": {}
+  },
+  "created": "2026-07-19T09:00:00Z",
+  "updated": "2026-07-20T10:05:00Z"
+}

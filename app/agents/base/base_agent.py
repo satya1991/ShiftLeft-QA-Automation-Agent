@@ -5,44 +5,21 @@ from typing import Any
 
 from app.graph.state import WorkflowState
 
-
 logger = logging.getLogger(__name__)
 
 
 class BaseAgent(ABC):
-    """
-    Base class for all AI Agents.
-
-    Responsibilities
-    ----------------
-    - AI execution lifecycle
-    - Logging
-    - Execution timing
-    - Common helper methods
-
-    Subclasses implement only the business reasoning.
-    """
 
     @property
     @abstractmethod
     def agent_name(self) -> str:
-        """Unique agent name."""
         pass
 
     @abstractmethod
     def execute(self, state: WorkflowState) -> Any:
-        """
-        Execute the AI reasoning.
-
-        Must be implemented by every agent.
-        """
         pass
 
     def run(self, state: WorkflowState) -> Any:
-        """
-        Standard execution wrapper used by all agents.
-        """
-
         logger.info("[%s] Started", self.agent_name)
 
         start = perf_counter()

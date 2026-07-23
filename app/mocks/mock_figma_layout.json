@@ -1,0 +1,112 @@
+{
+  "page_name": "Login Page",
+  "page_url": "/login",
+  "viewport": { "width": 1440, "height": 900 },
+  "layout": "centered-card",
+  "components": [
+    {
+      "type": "image",
+      "name": "Company Logo",
+      "position": "top-center",
+      "properties": {
+        "alt_text": "Company Logo",
+        "width": 160,
+        "height": 48
+      }
+    },
+    {
+      "type": "heading",
+      "name": "Page Title",
+      "text": "Sign in to your account",
+      "tag": "h1",
+      "position": "below-logo"
+    },
+    {
+      "type": "alert",
+      "name": "Error Banner",
+      "position": "above-form",
+      "properties": {
+        "variant": "error",
+        "visible_on": "login_failure",
+        "default_text": "Invalid email or password"
+      }
+    },
+    {
+      "type": "input",
+      "name": "Email Input",
+      "input_type": "email",
+      "label": "Email Address",
+      "placeholder": "you@example.com",
+      "required": true,
+      "validation": {
+        "type": "email",
+        "error_message": "Please enter a valid email address"
+      }
+    },
+    {
+      "type": "input",
+      "name": "Password Input",
+      "input_type": "password",
+      "label": "Password",
+      "placeholder": "••••••••",
+      "required": true,
+      "properties": {
+        "show_hide_toggle": true
+      },
+      "validation": {
+        "min_length": 8,
+        "error_message": "Password must be at least 8 characters"
+      }
+    },
+    {
+      "type": "checkbox",
+      "name": "Remember Me",
+      "label": "Remember me",
+      "default_checked": false
+    },
+    {
+      "type": "link",
+      "name": "Forgot Password Link",
+      "text": "Forgot your password?",
+      "href": "/forgot-password",
+      "position": "right-aligned"
+    },
+    {
+      "type": "button",
+      "name": "Submit Button",
+      "text": "Sign In",
+      "variant": "primary",
+      "action": "submit_form",
+      "full_width": true
+    },
+    {
+      "type": "text",
+      "name": "Register Prompt",
+      "text": "Don't have an account?",
+      "position": "below-button"
+    },
+    {
+      "type": "link",
+      "name": "Register Link",
+      "text": "Sign up",
+      "href": "/register",
+      "position": "inline-with-register-prompt"
+    }
+  ],
+  "interactions": [
+    {
+      "trigger": "click Submit Button",
+      "action": "POST /api/auth/login",
+      "on_success": "redirect to /dashboard",
+      "on_failure": "show Error Banner"
+    },
+    {
+      "trigger": "click Forgot Password Link",
+      "action": "navigate to /forgot-password"
+    },
+    {
+      "trigger": "click Register Link",
+      "action": "navigate to /register"
+    }
+  ]
+}

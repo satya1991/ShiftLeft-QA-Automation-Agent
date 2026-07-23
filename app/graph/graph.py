@@ -1,4 +1,6 @@
 from app.graph.builder import GraphBuilder
 
-graph=GraphBuilder().build()
+_builder = GraphBuilder()
 
+graph = _builder.build()
+checkpointer = _builder.checkpointer
