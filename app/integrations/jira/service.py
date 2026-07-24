@@ -99,7 +99,7 @@ class JiraService:
             return None
         return JiraUser(
             account_id=user_data.get("accountId"),
-            display_name=user_data.get("displayName"),
+            display_name=user_data.get("displayName") or "Unknown",
             email=user_data.get("emailAddress"),
             active=user_data.get("active"),
         )
@@ -215,7 +215,7 @@ class JiraService:
             JiraComment(
                 id=c.get("id"),
                 author=self._build_user(c.get("author")),
-                body=c.get("body", ""),
+                body=_adf_to_plain(c.get("body")),
                 created=c.get("created"),
                 updated=c.get("updated"),
             )

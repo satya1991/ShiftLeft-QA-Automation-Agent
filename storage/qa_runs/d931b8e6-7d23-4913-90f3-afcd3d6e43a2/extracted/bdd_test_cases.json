@@ -1,0 +1,197 @@
+[
+  {
+    "scenario_name": "Valid Login",
+    "tags": [
+      "positive"
+    ],
+    "steps": [
+      {
+        "keyword": "And",
+        "step": "Enter valid email and password"
+      },
+      {
+        "keyword": "And",
+        "step": "Click submit button"
+      },
+      {
+        "keyword": "And",
+        "step": "Verify redirect to /dashboard"
+      }
+    ],
+    "priority": "high",
+    "related_data_testids": [
+      "login-email-input",
+      "login-password-input",
+      "login-submit-btn"
+    ]
+  },
+  {
+    "scenario_name": "Invalid Email",
+    "tags": [
+      "negative"
+    ],
+    "steps": [
+      {
+        "keyword": "And",
+        "step": "Enter invalid email and valid password"
+      },
+      {
+        "keyword": "And",
+        "step": "Click submit button"
+      },
+      {
+        "keyword": "And",
+        "step": "Verify error message"
+      }
+    ],
+    "priority": "medium",
+    "related_data_testids": [
+      "login-email-input",
+      "login-password-input",
+      "login-submit-btn",
+      "login-error-banner"
+    ]
+  },
+  {
+    "scenario_name": "Invalid Password",
+    "tags": [
+      "negative"
+    ],
+    "steps": [
+      {
+        "keyword": "And",
+        "step": "Enter valid email and invalid password"
+      },
+      {
+        "keyword": "And",
+        "step": "Click submit button"
+      },
+      {
+        "keyword": "And",
+        "step": "Verify error message"
+      }
+    ],
+    "priority": "medium",
+    "related_data_testids": [
+      "login-email-input",
+      "login-password-input",
+      "login-submit-btn",
+      "login-error-banner"
+    ]
+  },
+  {
+    "scenario_name": "Empty Fields",
+    "tags": [
+      "negative"
+    ],
+    "steps": [
+      {
+        "keyword": "And",
+        "step": "Leave email and password fields empty"
+      },
+      {
+        "keyword": "And",
+        "step": "Click submit button"
+      },
+      {
+        "keyword": "And",
+        "step": "Verify error message"
+      }
+    ],
+    "priority": "low",
+    "related_data_testids": [
+      "login-email-input",
+      "login-password-input",
+      "login-submit-btn",
+      "login-error-banner"
+    ]
+  },
+  {
+    "scenario_name": "Forgot Password",
+    "tags": [
+      "positive"
+    ],
+    "steps": [
+      {
+        "keyword": "And",
+        "step": "Click forgot password link"
+      },
+      {
+        "keyword": "And",
+        "step": "Verify redirect to forgot password page"
+      }
+    ],
+    "priority": "low",
+    "related_data_testids": [
+      "login-forgot-password"
+    ]
+  },
+  {
+    "scenario_name": "Remember Me",
+    "tags": [
+      "positive"
+    ],
+    "steps": [
+      {
+        "keyword": "And",
+        "step": "Check remember me checkbox"
+      },
+      {
+        "keyword": "And",
+        "step": "Enter valid email and password"
+      },
+      {
+        "keyword": "And",
+        "step": "Click submit button"
+      },
+      {
+        "keyword": "And",
+        "step": "Verify redirect to /dashboard"
+      }
+    ],
+    "priority": "low",
+    "related_data_testids": [
+      "login-remember-me",
+      "login-email-input",
+      "login-password-input",
+      "login-submit-btn"
+    ]
+  },
+  {
+    "scenario_name": "Rate Limiting",
+    "tags": [
+      "negative"
+    ],
+    "steps": [
+      {
+        "keyword": "And",
+        "step": "Enter invalid email and password 5 times"
+      },
+      {
+        "keyword": "And",
+        "step": "Verify account lockout message"
+      }
+    ],
+    "priority": "medium",
+    "related_data_testids": [
+      "login-email-input",
+      "login-password-input",
+      "login-submit-btn",
+      "login-error-banner"
+    ]
+  },
+  {
+    "scenario_name": "Accessibility",
+    "tags": [
+      "accessibility"
+    ],
+    "steps": [
+      {
+        "keyword": "And",
+        "step": "Verify page meets WCAG 2.1 AA standards"
+      }
+    ],
+    "priority": "high",
+    "related_data_testids": []
+  }
+]

@@ -18,6 +18,7 @@ export default function JiraStatusButton({ threadId, jiraKey, className = "" }: 
     setOpen(true);
     setLoading(true);
     setError("");
+    setTicket(null);
     try {
       const data = threadId
         ? await api.getWorkflowJiraStatus(threadId)
@@ -29,6 +30,18 @@ export default function JiraStatusButton({ threadId, jiraKey, className = "" }: 
     } finally {
       setLoading(false);
     }
+  }
+
+  function openInAtlassian() {
+    const url =
+      ticket?.url ||
+      (ticket?.key || jiraKey
+        ? `https://chimeratechnologies-team-e0h3noz1.atlassian.net/browse/${encodeURIComponent(
+            (ticket?.key || jiraKey || "").trim()
+          )}`
+        : null);
+    if (!url) return;
+    window.open(url, "_blank", "noopener,noreferrer");
   }
 
   if (!threadId && !jiraKey) return null;
@@ -56,7 +69,12 @@ export default function JiraStatusButton({ threadId, jiraKey, className = "" }: 
           />
           <div className="relative w-full max-w-lg max-h-[85dvh] overflow-hidden bg-white rounded-2xl shadow-xl flex flex-col">
             <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 shrink-0">
-              <h3 className="text-base font-semibold text-gray-900">Jira Ticket Status</h3>
+              <div>
+                <h3 className="text-base font-semibold text-gray-900">Jira Ticket Status</h3>
+                <p className="text-[11px] text-gray-400 mt-0.5">
+                  Live ticket linked to this workflow
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
@@ -89,6 +107,17 @@ export default function JiraStatusButton({ threadId, jiraKey, className = "" }: 
                           {ticket.priority}
                         </span>
                       )}
+                      {ticket.source && (
+                        <span
+                          className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                            ticket.source === "live"
+                              ? "bg-blue-100 text-blue-700"
+                              : "bg-gray-100 text-gray-600"
+                          }`}
+                        >
+                          {ticket.source === "live" ? "Live Atlassian" : `Source: ${ticket.source}`}
+                        </span>
+                      )}
                     </div>
                     <p className="text-sm text-gray-800 mt-2 break-words">{ticket.summary}</p>
                   </div>
@@ -99,8 +128,22 @@ export default function JiraStatusButton({ threadId, jiraKey, className = "" }: 
                       <dd className="font-medium text-gray-800">{ticket.issue_type || "—"}</dd>
                     </div>
                     <div>
-                      <dt className="text-gray-400">Assignee</dt>
-                      <dd className="font-medium text-gray-800">{ticket.assignee || "Unassigned"}</dd>
+                      <dt className="text-gray-400">Assignee (current stage)</dt>
+                      <dd className="font-medium text-indigo-700 break-words">
+                        {ticket.assignee || "Unassigned"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-gray-400">Current stage</dt>
+                      <dd className="font-medium text-gray-800 break-words">
+                        {ticket.current_stage || "—"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-gray-400">Jira board assignee</dt>
+                      <dd className="font-medium text-gray-800">
+                        {ticket.jira_assignee || "Unassigned"}
+                      </dd>
                     </div>
                     <div>
                       <dt className="text-gray-400">Reporter</dt>
@@ -112,27 +155,20 @@ export default function JiraStatusButton({ threadId, jiraKey, className = "" }: 
                         {ticket.workflow_status || "—"}
                       </dd>
                     </div>
+                    <div className="col-span-2">
+                      <dt className="text-gray-400">Updated</dt>
+                      <dd className="font-medium text-gray-800">{ticket.updated || "—"}</dd>
+                    </div>
                   </dl>
-
-                  {ticket.url && (
-                    <a
-                      href={ticket.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-block text-xs font-semibold text-blue-600 hover:underline"
-                    >
-                      Open in Jira
-                    </a>
-                  )}
 
                   <div>
                     <h4 className="text-sm font-semibold text-gray-900 mb-2">
-                      Recent comments
+                      Recent comments (LangGraph stage updates)
                     </h4>
                     {ticket.recent_comments.length === 0 ? (
                       <p className="text-xs text-gray-400">No comments yet.</p>
                     ) : (
-                      <ul className="space-y-2">
+                      <ul className="space-y-2 max-h-48 overflow-y-auto">
                         {ticket.recent_comments.map((c, i) => (
                           <li
                             key={i}
@@ -152,6 +188,17 @@ export default function JiraStatusButton({ threadId, jiraKey, className = "" }: 
                   </div>
                 </div>
               )}
+            </div>
+
+            <div className="px-4 py-3 border-t border-gray-100 shrink-0 bg-gray-50/80">
+              <button
+                type="button"
+                onClick={openInAtlassian}
+                disabled={loading || (!ticket?.url && !ticket?.key && !jiraKey)}
+                className="w-full px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                Open in Atlassian
+              </button>
             </div>
           </div>
         </div>

@@ -18,9 +18,18 @@ class Settings(BaseSettings):
     GEMINI_MODEL: str = "gemini-3.5-flash"
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = "gpt-5"
+    # One Groq key per agent (preferred). Legacy GROQ_API_KEY / _2 remain as fallbacks.
     GROQ_API_KEY: str = ""
     GROQ_API_KEY_2: str = ""
-    GROQ_MODEL: str = "llama-3.3-70b-versatile"
+    GROQ_API_KEY_CONTEXT: str = ""
+    GROQ_API_KEY_CONTRACT: str = ""
+    GROQ_API_KEY_QA_TEST_ARCHITECT: str = ""
+    GROQ_API_KEY_DEVELOPER_GUIDELINE: str = ""
+    GROQ_API_KEY_AUTOMATION_CODING: str = ""
+    GROQ_API_KEY_FAILURE_ANALYSIS: str = ""
+    # Comma-separated spare keys used after per-agent keys are rate-limited.
+    GROQ_API_KEY_POOL: str = ""
+    GROQ_MODEL: str = "llama-3.3-70b-versatile"  # better JSON than openai/gpt-oss-*
 
     DATABASE_URL: str
 
@@ -38,6 +47,9 @@ class Settings(BaseSettings):
     DOCKER_QA_DEFAULT_IMAGE: str = "shiftleft-qa-demo:login"
     DOCKER_QA_CONTAINER_PORT: int = 80
     DOCKER_QA_HEALTH_TIMEOUT_SEC: int = 60
+
+    # Validation failure → Developer Guideline loop (safety ceiling)
+    MAX_VALIDATION_RETRIES: int = 10
 
     LANGCHAIN_TRACING_V2: bool = False
     LANGCHAIN_API_KEY: str = ""

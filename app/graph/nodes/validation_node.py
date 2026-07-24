@@ -2,7 +2,10 @@ from app.graph.constants import GraphNodes, WorkflowStatus
 from app.graph.nodes.base_node import BaseNode
 from app.graph.state import WorkflowState
 from app.schemas.validation import ValidationIssue, ValidationReport
-from app.services.docker_qa_service import stop_qa_container
+from app.services.package_qa_service import (
+    ensure_qa_target_from_state,
+    stop_qa_environment,
+)
 from app.services.playwright_runner import run_playwright_against_qa
 
 
@@ -25,7 +28,19 @@ class ValidationNode(BaseNode):
         bdd = state.get("bdd_test_cases") or []
         plan = state.get("test_plan") or {}
         automation_cases = plan.get("automation_test_cases") or []
+
+        env_update: dict = {}
         qa_base_url = state.get("qa_base_url")
+        # Prefer an explicit Docker/external URL; otherwise launch from uploaded package.
+        if not qa_base_url:
+            try:
+                started = ensure_qa_target_from_state(dict(state))
+                if started:
+                    env_update.update(started)
+                    qa_base_url = started.get("qa_base_url")
+            except Exception as exc:
+                # Record as runtime issue below
+                env_update["qa_start_error"] = str(exc)
 
         issues: list[ValidationIssue] = []
         total_checks = 0
@@ -104,30 +119,57 @@ class ValidationNode(BaseNode):
         )
 
         runtime: dict = {}
-        if qa_base_url:
-            runtime = run_playwright_against_qa(qa_base_url, contract)
+        if env_update.get("qa_start_error"):
+            issues.append(ValidationIssue(
+                severity="error",
+                category="runtime",
+                message=(
+                    "Could not start QA from the uploaded package: "
+                    f"{env_update['qa_start_error']}"
+                ),
+                suggestion=(
+                    "Upload a ZIP with Dockerfile, static index.html, package.json, "
+                    "or Python entrypoint — or register a Docker/external QA URL."
+                ),
+            ))
+        elif qa_base_url:
+            runtime = run_playwright_against_qa(
+                qa_base_url,
+                contract,
+                thread_id=state.get("thread_id"),
+            )
             for check in runtime.get("runtime_checks") or []:
                 total_checks += 1
                 if check.get("passed"):
                     passed_checks += 1
                 else:
+                    shot = check.get("screenshot_path")
                     issues.append(ValidationIssue(
                         severity="error",
                         category="runtime",
                         message=f"Runtime check failed: {check.get('name')} — {check.get('detail')}",
-                        suggestion="Ensure the Docker QA app exposes the expected data-testid attributes.",
+                        suggestion=(
+                            "Ensure the QA app (Docker URL or uploaded package) exposes "
+                            "the expected data-testid attributes from the locator contract."
+                            + (f" Screenshot: {shot}" if shot else "")
+                        ),
                     ))
         else:
             issues.append(ValidationIssue(
-                severity="warning",
+                severity="error",
                 category="runtime",
-                message="No QA BASE_URL / Docker environment registered — skipped live Playwright execution.",
-                suggestion="At HITL #2, start the demo Docker QA image or provide an external QA URL.",
+                message=(
+                    "No QA target available — register a Docker/external URL or upload a "
+                    "runnable feature package (static HTML, Node, Python, or Dockerfile)."
+                ),
+                suggestion="At Feature Development / Bug Fix, upload a package or start Demo Docker QA.",
             ))
 
         failed_checks = total_checks - passed_checks
         has_errors = any(i.severity == "error" for i in issues)
-        passed = not has_errors
+        # Runtime failures always fail the gate; warnings alone do not.
+        runtime_failed = runtime.get("runtime_passed") is False
+        passed = (not has_errors) and (not runtime_failed)
 
         summary_parts = [
             f"Validation {'PASSED' if passed else 'FAILED'}: "
@@ -137,6 +179,8 @@ class ValidationNode(BaseNode):
         ]
         if runtime.get("runtime_summary"):
             summary_parts.append(runtime["runtime_summary"])
+        if env_update.get("qa_env_source"):
+            summary_parts.append(f"QA source: {env_update.get('qa_env_source')}.")
 
         report = ValidationReport(
             passed=passed,
@@ -149,8 +193,10 @@ class ValidationNode(BaseNode):
             bdd_coverage_percent=round(bdd_coverage, 1),
             runtime_passed=runtime.get("runtime_passed"),
             runtime_summary=runtime.get("runtime_summary") or "",
-            runtime_base_url=runtime.get("runtime_base_url"),
+            runtime_base_url=runtime.get("runtime_base_url") or qa_base_url,
             runtime_checks=runtime.get("runtime_checks") or [],
+            runtime_artifacts=runtime.get("runtime_artifacts") or [],
+            runtime_artifacts_dir=runtime.get("runtime_artifacts_dir"),
         )
 
         if passed:
@@ -164,17 +210,22 @@ class ValidationNode(BaseNode):
                 "[Shift-Left QA] Test Execution FAILED. Routing back to Developer Guideline Agent."
             )
 
-        # Tear down ephemeral Docker QA container after validation
+        # Tear down ephemeral Docker / local QA after validation
         try:
-            stop_qa_container(state.get("qa_container_id"))
+            stop_qa_environment(
+                container_id=env_update.get("qa_container_id") or state.get("qa_container_id"),
+                process_pid=env_update.get("qa_process_pid") or state.get("qa_process_pid"),
+            )
         except Exception:
             pass
 
         return {
             "validation_report": report.model_dump(),
             "validation_passed": passed,
-            "qa_env_ready": False if state.get("qa_container_id") else state.get("qa_env_ready", False),
+            "qa_env_ready": False,
+            "qa_base_url": None,
             "qa_container_id": None,
+            "qa_process_pid": None,
             "current_node": GraphNodes.VALIDATION,
             "execution_status": (
                 WorkflowStatus.COMPLETED if passed else WorkflowStatus.VALIDATING

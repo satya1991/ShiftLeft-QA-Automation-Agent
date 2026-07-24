@@ -22,6 +22,17 @@ export interface WorkflowStartResponse {
   status: string;
 }
 
+export interface WorkflowHistoryItem {
+  id: number;
+  workflow_name: string;
+  description: string | null;
+  status: string;
+  thread_id: string | null;
+  jira_key: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface PendingReviewSummary {
   thread_id: string;
   jira_key: string | null;
@@ -46,6 +57,7 @@ export interface PendingReviewDetail {
   feature_package_uploaded: boolean;
   feature_package_name: string | null;
   failure_analysis: Record<string, unknown> | null;
+  validation_report?: Record<string, unknown> | null;
   human_feedback?: string | null;
   qa_env_ready?: boolean;
   qa_base_url?: string | null;
@@ -79,6 +91,8 @@ export interface WorkflowResult {
   validation_report: Record<string, unknown> | null;
   failure_analysis: Record<string, unknown> | null;
   lifecycle?: LifecycleStep[];
+  state_available?: boolean;
+  notice?: string | null;
 }
 
 export interface JiraTicketStatus {
@@ -88,10 +102,12 @@ export interface JiraTicketStatus {
   priority: string | null;
   issue_type: string | null;
   assignee: string | null;
+  jira_assignee?: string | null;
   reporter: string | null;
   updated: string | null;
   url: string | null;
   workflow_status: string | null;
+  current_stage?: string | null;
   recent_comments: Array<{
     author: string | null;
     body: string;
@@ -99,6 +115,45 @@ export interface JiraTicketStatus {
   }>;
   source?: "live" | "mock" | string;
   notice?: string | null;
+}
+
+export interface ObservabilityStatus {
+  enabled: boolean;
+  project: string;
+  has_api_key: boolean;
+  langsmith_url: string | null;
+  notice: string | null;
+}
+
+export interface ObservabilityRunMetric {
+  id: string;
+  name: string | null;
+  run_type: string | null;
+  status: string | null;
+  error: string | null;
+  start_time: string | null;
+  end_time: string | null;
+  latency_ms: number | null;
+  total_tokens: number | null;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  total_cost: number | null;
+  trace_url: string | null;
+  tags: string[];
+}
+
+export interface ObservabilityMetrics {
+  enabled: boolean;
+  project: string;
+  langsmith_url: string | null;
+  run_count: number;
+  success_count: number;
+  error_count: number;
+  avg_latency_ms: number | null;
+  total_tokens: number;
+  total_cost: number | null;
+  runs: ObservabilityRunMetric[];
+  notice: string | null;
 }
 
 export const api = {
@@ -128,6 +183,10 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload || {}),
     });
+  },
+
+  listWorkflows() {
+    return request<WorkflowHistoryItem[]>("/workflows/");
   },
 
   getPendingReviews() {
@@ -247,6 +306,13 @@ export const api = {
     );
   },
 
+  rerouteValidationFailures(threadId: string, feedback = "") {
+    return request<{ thread_id: string; status: string }>(
+      `/api/reroute-validation-failures/${threadId}`,
+      { method: "POST", body: JSON.stringify({ feedback }) }
+    );
+  },
+
   getWorkflowResult(threadId: string) {
     return request<WorkflowResult>(`/api/workflows/${threadId}/result`);
   },
@@ -257,5 +323,15 @@ export const api = {
 
   getJiraStatusByKey(issueKey: string) {
     return request<JiraTicketStatus>(`/api/jira-status/${encodeURIComponent(issueKey)}`);
+  },
+
+  getObservabilityStatus() {
+    return request<ObservabilityStatus>("/api/observability/status");
+  },
+
+  getObservabilityMetrics(limit = 25) {
+    return request<ObservabilityMetrics>(
+      `/api/observability/metrics?limit=${encodeURIComponent(String(limit))}`
+    );
   },
 };

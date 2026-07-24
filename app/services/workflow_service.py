@@ -23,6 +23,21 @@ _HUMAN_WAIT_STATUSES = {
     WorkflowStatus.AWAITING_BUG_FIX,
 }
 
+
+def _is_retryable_llm_error(exc: BaseException) -> bool:
+    name = type(exc).__name__.lower()
+    text = str(exc).lower()
+    return (
+        "ratelimit" in name
+        or "rate_limit" in text
+        or "rate limit" in text
+        or "tokens per day" in text
+        or "tpd" in text
+        or "429" in text
+        or "overloaded" in text
+        or "service unavailable" in text
+    )
+
 _jira = JiraService()
 
 
@@ -142,6 +157,8 @@ class WorkflowService:
             "feature_package_uploaded": False,
             "feature_package_path": None,
             "feature_package_name": None,
+            "last_tested_package_path": None,
+            "last_tested_package_name": None,
             "qa_docker_image": None,
             "qa_container_id": None,
             "qa_container_name": None,
@@ -150,6 +167,7 @@ class WorkflowService:
             "qa_base_url": None,
             "qa_env_ready": False,
             "qa_env_source": None,
+            "qa_process_pid": None,
             "bug_fixed": False,
             "automation_approved": False,
             "automation_code": None,
@@ -238,6 +256,14 @@ class WorkflowService:
         db_workflow = self.repository.find_by_thread_id(thread_id)
         if db_workflow and db_workflow.status in _HUMAN_WAIT_STATUSES:
             status = db_workflow.status
+        elif (
+            db_workflow
+            and db_workflow.status == WorkflowStatus.FAILED
+            and (s.get("feature_package_uploaded") or s.get("qa_env_ready"))
+            and s.get("failure_analysis")
+        ):
+            # Recoverable LLM failure after Bug Fix Gate — keep UI on that gate.
+            status = WorkflowStatus.AWAITING_BUG_FIX
 
         return {
             "thread_id": thread_id,
@@ -254,6 +280,7 @@ class WorkflowService:
             "feature_package_uploaded": bool(s.get("feature_package_uploaded")),
             "feature_package_name": s.get("feature_package_name"),
             "failure_analysis": s.get("failure_analysis"),
+            "validation_report": s.get("validation_report"),
             "human_feedback": s.get("human_feedback"),
             "qa_env_ready": bool(s.get("qa_env_ready")),
             "qa_base_url": s.get("qa_base_url"),
@@ -300,16 +327,52 @@ class WorkflowService:
 
         return exec_status or WorkflowStatus.COMPLETED
 
-    def _resume_and_sync(self, thread_id: str) -> dict[str, Any]:
+    def _raise_resume_failure(
+        self,
+        thread_id: str,
+        exc: BaseException,
+        *,
+        restore_status: str | None = None,
+    ) -> None:
+        """Mark FAILED, or restore a HITL gate for retryable LLM/rate-limit errors."""
+        if restore_status and _is_retryable_llm_error(exc):
+            logger.warning(
+                "Retryable LLM error for thread %s — restoring gate %s: %s",
+                thread_id,
+                restore_status,
+                exc,
+            )
+            self._set_workflow_status(thread_id, restore_status)
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "LLM rate limit or temporary outage while continuing the workflow. "
+                    "The human gate was restored — wait a bit (or try the other Groq key) "
+                    f"and click Continue again. Details: {exc}"
+                ),
+            ) from exc
+
+        logger.exception("Resume failed for thread %s", thread_id)
+        self._set_workflow_status(thread_id, WorkflowStatus.FAILED)
+        raise
+
+    def _resume_and_sync(
+        self,
+        thread_id: str,
+        *,
+        restore_status_on_retryable: str | None = None,
+    ) -> dict[str, Any]:
         config = {"configurable": {"thread_id": thread_id}}
         self._release_db()
 
         try:
             graph.invoke(None, config)
-        except Exception:
-            logger.exception("Resume failed for thread %s", thread_id)
-            self._set_workflow_status(thread_id, WorkflowStatus.FAILED)
-            raise
+        except Exception as exc:
+            self._raise_resume_failure(
+                thread_id,
+                exc,
+                restore_status=restore_status_on_retryable,
+            )
 
         snapshot = graph.get_state(config)
         final_status = self._resolve_status_after_resume(snapshot)
@@ -442,10 +505,16 @@ class WorkflowService:
         status = (db_workflow.status if db_workflow else None) or snapshot.values.get(
             "execution_status", ""
         )
-        if status != WorkflowStatus.AWAITING_FEATURE_DEV:
+        if status not in (
+            WorkflowStatus.AWAITING_FEATURE_DEV,
+            WorkflowStatus.AWAITING_BUG_FIX,
+        ):
             raise HTTPException(
                 status_code=400,
-                detail=f"Feature upload only allowed during AWAITING_FEATURE_DEV (current: {status})",
+                detail=(
+                    "Package upload only allowed during AWAITING_FEATURE_DEV or "
+                    f"AWAITING_BUG_FIX (current: {status})"
+                ),
             )
 
         if not content:
@@ -453,20 +522,69 @@ class WorkflowService:
 
         saved = save_feature_upload(thread_id, filename, content)
         config = {"configurable": {"thread_id": thread_id}}
-        graph.update_state(config, {
+        update: dict[str, Any] = {
             "feature_package_uploaded": True,
             "feature_package_path": saved["feature_package_path"],
             "feature_package_name": saved["feature_package_name"],
-        })
+            # Keep a durable copy for bug-fix downloads (path survives gate reset).
+            "last_tested_package_path": saved["feature_package_path"],
+            "last_tested_package_name": saved["feature_package_name"],
+        }
+
+        # Try to start a live QA target from the upload (static/Node/Python/Dockerfile).
+        qa_info: dict[str, Any] = {}
+        try:
+            from app.services.package_qa_service import (
+                ensure_qa_target_from_state,
+                stop_qa_environment,
+            )
+
+            stop_qa_environment(
+                container_id=snapshot.values.get("qa_container_id"),
+                process_pid=snapshot.values.get("qa_process_pid"),
+            )
+            env = ensure_qa_target_from_state({
+                **snapshot.values,
+                **update,
+                "qa_base_url": None,
+                "qa_env_ready": False,
+            })
+            if env:
+                update.update(env)
+                qa_info = {
+                    "qa_base_url": env.get("qa_base_url"),
+                    "qa_env_source": env.get("qa_env_source"),
+                }
+        except Exception as exc:
+            logger.warning(
+                "Could not auto-start QA from upload for %s: %s",
+                thread_id,
+                exc,
+            )
+            qa_info = {"qa_start_warning": str(exc)}
+
+        graph.update_state(config, update)
+        gate_label = (
+            "Bug Fix Gate"
+            if status == WorkflowStatus.AWAITING_BUG_FIX
+            else "HITL #2"
+        )
         self._post_jira_comment(
             thread_id,
-            f"[Shift-Left QA] HITL #2 — Dev uploaded feature package: {saved['feature_package_name']}",
+            f"[Shift-Left QA] {gate_label} — Dev uploaded package: "
+            f"{saved['feature_package_name']}"
+            + (
+                f" — QA started ({qa_info.get('qa_env_source')} @ {qa_info.get('qa_base_url')})"
+                if qa_info.get("qa_base_url")
+                else ""
+            ),
         )
 
         return {
             "thread_id": thread_id,
             "uploaded": True,
             "filename": saved["feature_package_name"],
+            **qa_info,
         }
 
     def register_qa_environment(
@@ -482,7 +600,6 @@ class WorkflowService:
             DockerQAError,
             register_external_qa_url,
             start_qa_container,
-            stop_qa_container,
         )
 
         snapshot = graph.get_state({"configurable": {"thread_id": thread_id}})
@@ -493,16 +610,25 @@ class WorkflowService:
         status = (db_workflow.status if db_workflow else None) or snapshot.values.get(
             "execution_status", ""
         )
-        if status != WorkflowStatus.AWAITING_FEATURE_DEV:
+        if status not in (
+            WorkflowStatus.AWAITING_FEATURE_DEV,
+            WorkflowStatus.AWAITING_BUG_FIX,
+        ):
             raise HTTPException(
                 status_code=400,
-                detail=f"QA environment only allowed during AWAITING_FEATURE_DEV (current: {status})",
+                detail=(
+                    "QA environment only allowed during AWAITING_FEATURE_DEV or "
+                    f"AWAITING_BUG_FIX (current: {status})"
+                ),
             )
 
-        # Replace any previous ephemeral container for this thread
-        prev_id = snapshot.values.get("qa_container_id")
-        if prev_id:
-            stop_qa_container(prev_id)
+        # Replace any previous ephemeral container / local process for this thread
+        from app.services.package_qa_service import stop_qa_environment
+
+        stop_qa_environment(
+            container_id=snapshot.values.get("qa_container_id"),
+            process_pid=snapshot.values.get("qa_process_pid"),
+        )
 
         try:
             if qa_base_url and qa_base_url.strip():
@@ -525,6 +651,7 @@ class WorkflowService:
         config = {"configurable": {"thread_id": thread_id}}
         graph.update_state(config, {
             **env,
+            "qa_process_pid": env.get("qa_process_pid"),
             # Docker QA env satisfies the old upload gate
             "feature_package_uploaded": True,
             "feature_package_name": env.get("qa_docker_image") or env.get("qa_base_url"),
@@ -575,7 +702,10 @@ class WorkflowService:
             + (f" Notes: {feedback}" if feedback else ""),
         )
 
-        return self._resume_and_sync(thread_id)
+        return self._resume_and_sync(
+            thread_id,
+            restore_status_on_retryable=WorkflowStatus.AWAITING_FEATURE_DEV,
+        )
 
     def approve_automation_review(
         self,
@@ -602,7 +732,10 @@ class WorkflowService:
             "[Shift-Left QA] HITL #3 — Automation Lead / SDET approved generated Playwright code."
             + (f" Notes: {feedback}" if feedback else ""),
         )
-        return self._resume_and_sync(thread_id)
+        return self._resume_and_sync(
+            thread_id,
+            restore_status_on_retryable=WorkflowStatus.AWAITING_AUTOMATION_REVIEW,
+        )
 
     def confirm_bug_fix(
         self,
@@ -610,27 +743,214 @@ class WorkflowService:
         feedback: str = "",
     ) -> dict[str, Any]:
         config = {"configurable": {"thread_id": thread_id}}
+        snapshot = graph.get_state(config)
+        if not snapshot or not snapshot.values:
+            raise HTTPException(status_code=404, detail="Workflow not found")
 
-        graph.update_state(config, {
+        db_workflow = self.repository.find_by_thread_id(thread_id)
+        status = (db_workflow.status if db_workflow else None) or snapshot.values.get(
+            "execution_status", ""
+        )
+        # Allow FAILED recovery when the package/env is already ready (e.g. prior
+        # Automation Coding call hit a Groq rate limit and left the gate stuck).
+        if status not in (
+            WorkflowStatus.AWAITING_BUG_FIX,
+            WorkflowStatus.FAILED,
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Bug fix confirm only allowed during AWAITING_BUG_FIX (current: {status})",
+            )
+
+        s = snapshot.values
+        if not (
+            s.get("feature_package_uploaded")
+            or s.get("qa_env_ready")
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Upload the fixed feature package (or register/update the QA environment) "
+                    "before confirming the bug fix."
+                ),
+            )
+
+        if status == WorkflowStatus.FAILED:
+            self._set_workflow_status(thread_id, WorkflowStatus.AWAITING_BUG_FIX)
+
+        update = {
             "bug_fixed": True,
             "human_feedback": feedback or None,
             "execution_status": WorkflowStatus.GENERATING_CODE,
-        })
+            "validation_passed": False,
+        }
         self._post_jira_comment(
             thread_id,
-            "[Shift-Left QA] HITL — Dev confirmed bug fix; revalidation starting."
+            "[Shift-Left QA] HITL — Dev confirmed bug fix; continuing bug-fix loop "
+            "(Automation → Validation)."
             + (f" Notes: {feedback}" if feedback else ""),
         )
 
-        return self._resume_and_sync(thread_id)
+        next_nodes = list(snapshot.next) if snapshot.next else []
+        # Normal path: interrupted after Developer Guideline → resume into Automation.
+        if GraphNodes.AUTOMATION_CODING in next_nodes:
+            graph.update_state(config, update)
+            return self._resume_and_sync(
+                thread_id,
+                restore_status_on_retryable=WorkflowStatus.AWAITING_BUG_FIX,
+            )
+
+        # Recover stuck/ended threads by jumping back into the loop at Automation.
+        self._release_db()
+        try:
+            graph.invoke(
+                Command(goto=GraphNodes.AUTOMATION_CODING, update=update),
+                config,
+            )
+        except Exception as exc:
+            self._raise_resume_failure(
+                thread_id,
+                exc,
+                restore_status=WorkflowStatus.AWAITING_BUG_FIX,
+            )
+
+        snapshot = graph.get_state(config)
+        final_status = self._resolve_status_after_resume(snapshot)
+        self._set_workflow_status(thread_id, final_status)
+        return {"thread_id": thread_id, "status": final_status}
+
+    def reroute_validation_failures(
+        self,
+        thread_id: str,
+        feedback: str = "",
+    ) -> dict[str, Any]:
+        """Manually restart the bug-fix loop at Developer Guideline with failed cases."""
+        config = {"configurable": {"thread_id": thread_id}}
+        snapshot = graph.get_state(config)
+        if not snapshot or not snapshot.values:
+            raise HTTPException(status_code=404, detail="Workflow not found")
+
+        s = snapshot.values
+        report = s.get("validation_report") or {}
+        passed = bool(s.get("validation_passed") or report.get("passed"))
+        if passed and not s.get("failure_analysis"):
+            raise HTTPException(
+                status_code=400,
+                detail="No validation failures to reroute — validation already passed.",
+            )
+
+        max_retries = max(1, int(getattr(settings, "MAX_VALIDATION_RETRIES", 10) or 10))
+        retry = int(s.get("retry_count", 0) or 0)
+        if retry >= max_retries:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Maximum validation retries ({max_retries}) already reached.",
+            )
+
+        # Seed a minimal failure_analysis from the validation report when missing.
+        failure = s.get("failure_analysis")
+        if not failure:
+            issues = report.get("issues") or []
+            failure = {
+                "root_causes": [
+                    i.get("message") for i in issues if isinstance(i, dict) and i.get("message")
+                ][:10]
+                or ["Validation failed — see validation_report"],
+                "severity": "high",
+                "affected_tests": [
+                    i.get("message")
+                    for i in issues
+                    if isinstance(i, dict) and i.get("category") == "runtime"
+                ][:10],
+                "suggested_fixes": [],
+                "recommendations": [
+                    "Apply revised developer guidelines and re-run the QA environment checks."
+                ],
+                "requires_human_intervention": True,
+                "summary": report.get("summary")
+                or "Validation failures routed back to Developer Guideline Agent.",
+            }
+
+        note = (feedback or "").strip()
+        self._post_jira_comment(
+            thread_id,
+            "[Shift-Left QA] Validation failures rerouted to Developer Guideline Agent "
+            "for a new bug-fix package."
+            + (f" Notes: {note}" if note else ""),
+        )
+        self._set_workflow_status(thread_id, WorkflowStatus.RUNNING)
+        self._release_db()
+
+        try:
+            graph.invoke(
+                Command(
+                    goto=GraphNodes.DEVELOPER_GUIDELINE,
+                    update={
+                        "failure_analysis": failure,
+                        "bug_fixed": False,
+                        "human_feedback": note or s.get("human_feedback"),
+                        "validation_passed": False,
+                        "execution_status": WorkflowStatus.RUNNING,
+                    },
+                ),
+                config,
+            )
+        except Exception:
+            logger.exception("Reroute to Developer Guideline failed for %s", thread_id)
+            self._set_workflow_status(thread_id, WorkflowStatus.FAILED)
+            raise
+
+        snapshot = graph.get_state(config)
+        final_status = self._resolve_status_after_resume(snapshot)
+        if snapshot and snapshot.values:
+            if snapshot.values.get("execution_status") == WorkflowStatus.AWAITING_BUG_FIX:
+                final_status = WorkflowStatus.AWAITING_BUG_FIX
+            elif GraphNodes.AUTOMATION_CODING in (
+                list(snapshot.next) if snapshot.next else []
+            ):
+                final_status = WorkflowStatus.AWAITING_BUG_FIX
+        self._set_workflow_status(thread_id, final_status)
+        self._post_jira_comment(
+            thread_id,
+            "[Shift-Left QA] Revised Developer Guidelines ready. "
+            "Awaiting Bug Fix Gate (development team).",
+        )
+        return {"thread_id": thread_id, "status": final_status}
 
     def get_workflow_result(self, thread_id: str) -> dict[str, Any] | None:
         snapshot = graph.get_state({"configurable": {"thread_id": thread_id}})
+        db_workflow = self.repository.find_by_thread_id(thread_id)
+
         if not snapshot or not snapshot.values:
-            return None
+            if not db_workflow:
+                return None
+            return {
+                "thread_id": thread_id,
+                "jira_key": db_workflow.jira_key,
+                "project_key": None,
+                "status": db_workflow.status,
+                "context_analysis": None,
+                "locator_contract": None,
+                "bdd_test_cases": [],
+                "test_plan": None,
+                "dev_guidelines": None,
+                "feature_package_uploaded": False,
+                "feature_package_name": None,
+                "human_feedback": None,
+                "automation_code": None,
+                "validation_report": None,
+                "failure_analysis": None,
+                "lifecycle": [],
+                "state_available": False,
+                "notice": (
+                    "Live workflow artifacts are unavailable because LangGraph state "
+                    "was lost (usually after an API restart). Postgres still has this "
+                    "run's metadata. Re-start the workflow from the Dashboard to "
+                    "regenerate artifacts, or open the Jira ticket for comment history."
+                ),
+            }
 
         s = snapshot.values
-        db_workflow = self.repository.find_by_thread_id(thread_id)
         status = s.get("execution_status", "")
         if db_workflow and db_workflow.status:
             status = db_workflow.status
@@ -643,7 +963,7 @@ class WorkflowService:
         lifecycle = [
             {
                 "id": "context",
-                "title": "1. Context Agent",
+                "title": "1. Context Agent (BA)",
                 "role": "Business Analyst",
                 "summary": "Ingested Jira / PRD / Figma and produced business context analysis.",
                 "status": "done" if s.get("context_analysis") else "pending",
@@ -651,9 +971,9 @@ class WorkflowService:
             },
             {
                 "id": "contract",
-                "title": "2. Contract Agent",
-                "role": "Locator Contract",
-                "summary": "Generated data-testid locator contract for UI elements.",
+                "title": "2. Locator Contract (from Context Agent)",
+                "role": "Business Analyst",
+                "summary": "Generated data-testid locator contract in the same BA step (no separate Contract Agent).",
                 "status": "done" if s.get("locator_contract") else "pending",
                 "artifact_key": "locator_contract",
             },
@@ -771,16 +1091,20 @@ class WorkflowService:
             "validation_report": s.get("validation_report"),
             "failure_analysis": s.get("failure_analysis"),
             "lifecycle": lifecycle,
+            "state_available": True,
+            "notice": None,
         }
 
     def get_jira_ticket_status(self, thread_id: str | None = None, jira_key: str | None = None) -> dict[str, Any]:
         key = jira_key
         workflow_status = None
+        current_node = None
         if thread_id:
             snapshot = graph.get_state({"configurable": {"thread_id": thread_id}})
             if snapshot and snapshot.values:
                 key = key or snapshot.values.get("jira_key")
                 workflow_status = snapshot.values.get("execution_status")
+                current_node = snapshot.values.get("current_node")
             db_workflow = self.repository.find_by_thread_id(thread_id)
             if db_workflow:
                 key = key or db_workflow.jira_key
@@ -822,19 +1146,86 @@ class WorkflowService:
             else None
         )
 
+        stage_owner, current_stage = self._resolve_stage_owner(
+            workflow_status=str(workflow_status) if workflow_status else None,
+            current_node=str(current_node) if current_node else None,
+        )
+        jira_assignee = story.assignee.display_name if story.assignee else None
+
         return {
             "key": story.key,
             "summary": story.summary,
             "status": story.status,
             "priority": story.priority,
             "issue_type": story.issue_type,
-            "assignee": story.assignee.display_name if story.assignee else None,
+            # Primary "Assignee" in UI = who owns the current Shift-Left stage
+            "assignee": stage_owner,
+            "jira_assignee": jira_assignee,
             "reporter": story.reporter.display_name if story.reporter else None,
             "updated": str(story.updated) if story.updated else None,
-            "url": f"{base}/browse/{story.key}" if base and not settings.JIRA_USE_MOCK else None,
+            "url": f"{base}/browse/{story.key}" if base else None,
             "workflow_status": workflow_status,
+            "current_stage": current_stage,
             "recent_comments": list(reversed(comments)),
             "source": source,
             "notice": notice,
         }
 
+    @staticmethod
+    def _resolve_stage_owner(
+        workflow_status: str | None,
+        current_node: str | None,
+    ) -> tuple[str, str]:
+        """Map workflow status / node → (assignee label, stage label).
+
+        Stage names match the application UI (ReviewPage / Lifecycle titles).
+        HITL format: Role (Exact Stage Name From App)
+        """
+        status = (workflow_status or "").upper()
+        node = (current_node or "").lower()
+
+        # Agent stages — titles aligned with lifecycle / node roles in the app
+        node_owners = {
+            GraphNodes.CONTEXT: ("Context Agent (BA + Locator Contract)", "Context Analysis"),
+            GraphNodes.CONTRACT: ("Context Agent (BA + Locator Contract)", "Locator Contract"),
+            GraphNodes.QA_TEST_ARCHITECT: ("QA Test Architect", "QA Test Architect"),
+            GraphNodes.DEVELOPER_GUIDELINE: ("Developer Guideline Agent", "Developer Guideline Agent"),
+            GraphNodes.AUTOMATION_CODING: ("Automation Coding Agent", "Automation Coding Agent"),
+            GraphNodes.VALIDATION: ("Validation Agent", "Validation"),
+            GraphNodes.FAILURE_ANALYSIS: ("Failure Analysis Agent", "Failure Analysis"),
+        }
+
+        # HITL gates — exact titles from ReviewPage.tsx
+        if status == WorkflowStatus.AWAITING_REVIEW:
+            return "QA Architect (QA / Product Approval)", "QA / Product Approval"
+        if status == WorkflowStatus.REVISING_TESTS:
+            return "QA Test Architect (QA / Product Approval)", "QA / Product Approval"
+        if status == WorkflowStatus.AWAITING_FEATURE_DEV:
+            return "Development Team (Feature Development Gate)", "Feature Development Gate"
+        if status == WorkflowStatus.GENERATING_CODE:
+            return "Automation Coding Agent", "Automation Coding Agent"
+        if status == WorkflowStatus.AWAITING_AUTOMATION_REVIEW:
+            return (
+                "SDET / Automation Lead (Automation Lead / SDET Review)",
+                "Automation Lead / SDET Review",
+            )
+        if status == WorkflowStatus.VALIDATING:
+            return "Validation Agent", "Validation"
+        if status == WorkflowStatus.AWAITING_BUG_FIX:
+            return "Development Team (Bug Fix Gate)", "Bug Fix Gate"
+        if status == WorkflowStatus.COMPLETED:
+            return "Completed", "Workflow Completed"
+        if status == WorkflowStatus.FAILED:
+            return "Failed", "Workflow Failed"
+        if status == WorkflowStatus.APPROVED:
+            return "Developer Guideline Agent", "Developer Guideline Agent"
+        if status in (WorkflowStatus.PENDING, WorkflowStatus.RUNNING) or node:
+            if node in node_owners:
+                owner, stage = node_owners[node]
+                label = f"{owner} ({stage})" if owner != stage else owner
+                return label, stage
+            if status == WorkflowStatus.RUNNING:
+                return "Shift-Left Agents", "Running"
+            return "Shift-Left Agents", "Pending"
+
+        return "Unassigned", "Unknown"

@@ -18,7 +18,7 @@ class WorkflowStatus(str, Enum):
 
 class GraphNodes:
     CONTEXT = "context"
-    CONTRACT = "contract"
+    CONTRACT = "contract"  # legacy label only; contract is produced by ContextAgent
     QA_TEST_ARCHITECT = "qa_test_architect"
     DEVELOPER_GUIDELINE = "developer_guideline"
     AUTOMATION_CODING = "automation_coding"

@@ -6,56 +6,61 @@ from app.llm.base import BaseLLM
 logger = logging.getLogger(__name__)
 
 MOCK_CONTEXT = {
-    "business_objective": "Implement user login functionality with email/password authentication, social login, and session management",
-    "functional_requirments": [
-        "User can login with email and password",
-        "User can login via Google OAuth",
-        "User can login via Microsoft OAuth",
-        "Show validation errors for invalid credentials",
-        "Remember me checkbox persists session",
-        "Forgot password link redirects to reset flow",
-    ],
-    "non_functional_requirments": [
-        "Page load under 2 seconds",
-        "WCAG 2.1 AA accessibility compliance",
-        "Responsive design for mobile and desktop",
-    ],
-    "business_rules": [
-        "Password must be at least 8 characters",
-        "Account locks after 5 failed attempts",
-        "Session expires after 60 minutes of inactivity",
-    ],
-    "actors": ["End User", "OAuth Provider", "Authentication Service"],
-    "ui_screens": ["Login Page", "Forgot Password Page", "Dashboard"],
-    "api_endpoints": ["POST /auth/login", "POST /auth/oauth/google", "POST /auth/oauth/microsoft", "POST /auth/forgot-password"],
-    "dependencies": ["OAuth 2.0 Provider", "SMTP Service", "Session Store"],
-    "risks": ["OAuth provider downtime", "Brute force attacks", "Session hijacking"],
-    "assumptions": ["Users have valid email addresses", "OAuth providers are pre-configured"],
+    "context_analysis": {
+        "business_objective": "Implement user login functionality with email/password authentication, social login, and session management",
+        "functional_requirments": [
+            "User can login with email and password",
+            "User can login via Google OAuth",
+            "User can login via Microsoft OAuth",
+            "Show validation errors for invalid credentials",
+            "Remember me checkbox persists session",
+            "Forgot password link redirects to reset flow",
+        ],
+        "non_functional_requirments": [
+            "Page load under 2 seconds",
+            "WCAG 2.1 AA accessibility compliance",
+            "Responsive design for mobile and desktop",
+        ],
+        "business_rules": [
+            "Password must be at least 8 characters",
+            "Account locks after 5 failed attempts",
+            "Session expires after 60 minutes of inactivity",
+        ],
+        "actors": ["End User", "OAuth Provider", "Authentication Service"],
+        "ui_screens": ["Login Page", "Forgot Password Page", "Dashboard"],
+        "api_endpoints": ["POST /auth/login", "POST /auth/oauth/google", "POST /auth/oauth/microsoft", "POST /auth/forgot-password"],
+        "dependencies": ["OAuth 2.0 Provider", "SMTP Service", "Session Store"],
+        "risks": ["OAuth provider downtime", "Brute force attacks", "Session hijacking"],
+        "assumptions": ["Users have valid email addresses", "OAuth providers are pre-configured"],
+    },
+    "locator_contract": {
+        "feature_name": "User Login",
+        "pages": [
+            {
+                "page_name": "Login Page",
+                "page_url": "/login",
+                "locators": [
+                    {"element_name": "Email Input", "data_testid": "login-email-input", "element_type": "input", "description": "Email address field"},
+                    {"element_name": "Password Input", "data_testid": "login-password-input", "element_type": "input", "description": "Password field"},
+                    {"element_name": "Show Password Toggle", "data_testid": "login-show-password-toggle", "element_type": "button", "description": "Toggle password visibility"},
+                    {"element_name": "Remember Me Checkbox", "data_testid": "login-remember-me", "element_type": "input", "description": "Remember me checkbox"},
+                    {"element_name": "Forgot Password Link", "data_testid": "login-forgot-password-link", "element_type": "a", "description": "Link to forgot password page"},
+                    {"element_name": "Sign In Button", "data_testid": "login-submit-btn", "element_type": "button", "description": "Submit login form"},
+                    {"element_name": "Google Login Button", "data_testid": "login-google-btn", "element_type": "button", "description": "Login via Google"},
+                    {"element_name": "Microsoft Login Button", "data_testid": "login-microsoft-btn", "element_type": "button", "description": "Login via Microsoft"},
+                    {"element_name": "Error Message", "data_testid": "login-error-message", "element_type": "div", "description": "Error message display"},
+                ],
+            }
+        ],
+        "shared_components": [
+            {"element_name": "Loading Spinner", "data_testid": "loading-spinner", "element_type": "div", "description": "Global loading indicator"},
+        ],
+    },
 }
 
-MOCK_CONTRACT = {
-    "feature_name": "User Login",
-    "pages": [
-        {
-            "page_name": "Login Page",
-            "page_url": "/login",
-            "locators": [
-                {"element_name": "Email Input", "data_testid": "login-email-input", "element_type": "input", "description": "Email address field"},
-                {"element_name": "Password Input", "data_testid": "login-password-input", "element_type": "input", "description": "Password field"},
-                {"element_name": "Show Password Toggle", "data_testid": "login-show-password-toggle", "element_type": "button", "description": "Toggle password visibility"},
-                {"element_name": "Remember Me Checkbox", "data_testid": "login-remember-me", "element_type": "input", "description": "Remember me checkbox"},
-                {"element_name": "Forgot Password Link", "data_testid": "login-forgot-password-link", "element_type": "a", "description": "Link to forgot password page"},
-                {"element_name": "Sign In Button", "data_testid": "login-submit-btn", "element_type": "button", "description": "Submit login form"},
-                {"element_name": "Google Login Button", "data_testid": "login-google-btn", "element_type": "button", "description": "Login via Google"},
-                {"element_name": "Microsoft Login Button", "data_testid": "login-microsoft-btn", "element_type": "button", "description": "Login via Microsoft"},
-                {"element_name": "Error Message", "data_testid": "login-error-message", "element_type": "div", "description": "Error message display"},
-            ],
-        }
-    ],
-    "shared_components": [
-        {"element_name": "Loading Spinner", "data_testid": "loading-spinner", "element_type": "div", "description": "Global loading indicator"},
-    ],
-}
+# Kept for backward compatibility if any caller still expects a flat contract blob.
+MOCK_CONTRACT = MOCK_CONTEXT["locator_contract"]
+
 
 MOCK_TEST_PLAN = {
     "feature_name": "User Login",
@@ -318,7 +323,7 @@ def _detect_agent(system_prompt: str) -> dict[str, Any]:
     if "solution architect" in first_lines or "ui test automation contracts" in first_lines:
         return MOCK_CONTRACT
 
-    if "business analyst" in first_lines:
+    if "business analyst" in first_lines or "locator_contract" in first_lines[:800]:
         return MOCK_CONTEXT
 
     return MOCK_CONTEXT

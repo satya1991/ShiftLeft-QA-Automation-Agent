@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
 
 from app.core.dependencies import get_workflow_service
 from app.schemas.workflow import (
@@ -17,6 +17,7 @@ from app.schemas.workflow import (
     WorkflowStartRequest,
     WorkflowStartResponse,
 )
+from app.services.playwright_runner import get_artifact_path
 from app.services.workflow_service import WorkflowService
 
 router = APIRouter(prefix="/api", tags=["QA Workflow"])
@@ -209,6 +210,24 @@ def confirm_bug_fix(
         raise HTTPException(status_code=500, detail=str(exc))
 
 
+@router.post("/reroute-validation-failures/{thread_id}")
+def reroute_validation_failures(
+    thread_id: str,
+    body: HumanGateConfirmRequest,
+    service: WorkflowService = Depends(get_workflow_service),
+):
+    """Restart bug-fix loop at Developer Guideline using failed validation cases."""
+    try:
+        return service.reroute_validation_failures(
+            thread_id=thread_id,
+            feedback=body.feedback,
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
 @router.get("/workflows/{thread_id}/result", response_model=WorkflowResultResponse)
 def get_workflow_result(
     thread_id: str,
@@ -218,6 +237,20 @@ def get_workflow_result(
     if result is None:
         raise HTTPException(status_code=404, detail="Workflow result not found")
     return WorkflowResultResponse(**result)
+
+
+@router.get("/workflows/{thread_id}/artifacts/{filename}")
+def get_validation_artifact(thread_id: str, filename: str):
+    """Serve a Playwright screenshot / HTML snapshot captured during Validation."""
+    path = get_artifact_path(thread_id, filename)
+    if path is None:
+        raise HTTPException(status_code=404, detail="Artifact not found")
+    media = "text/html" if path.suffix.lower() in {".html", ".htm"} else None
+    if path.suffix.lower() == ".png":
+        media = "image/png"
+    elif path.suffix.lower() in {".jpg", ".jpeg"}:
+        media = "image/jpeg"
+    return FileResponse(path, media_type=media, filename=path.name)
 
 
 @router.get("/workflows/{thread_id}/jira-status", response_model=JiraTicketStatusResponse)

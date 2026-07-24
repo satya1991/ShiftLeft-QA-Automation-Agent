@@ -25,7 +25,7 @@ function ArtifactPanel({
   return (
     <details
       open={defaultOpen}
-      className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden group"
+      className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-visible group"
     >
       <summary className="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-3 hover:bg-gray-50">
         <h2 className="text-base font-semibold text-gray-900 flex items-center gap-2 min-w-0">
@@ -65,17 +65,37 @@ export default function ReviewPage() {
 
   useEffect(() => {
     if (!threadId) return;
+    let cancelled = false;
     api
       .getReviewDetail(threadId)
       .then((d) => {
+        if (cancelled) return;
         setDetail(d);
         setEditedContract(d.locator_contract);
         setEditedBDD(d.bdd_test_cases);
         setEditedAutomation(d.automation_code);
       })
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, [threadId]);
+      .catch(async (e: unknown) => {
+        const message = e instanceof Error ? e.message : String(e);
+        // Graph state is gone after API restart — fall back to result/metadata view.
+        if (message.includes("404") || message.toLowerCase().includes("not found")) {
+          try {
+            await api.getWorkflowResult(threadId);
+            if (!cancelled) navigate(`/result/${threadId}`, { replace: true });
+            return;
+          } catch {
+            /* show original error below */
+          }
+        }
+        if (!cancelled) setError(message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [threadId, navigate]);
 
   async function refreshDetail(id: string) {
     const refreshed = await api.getReviewDetail(id);
@@ -261,7 +281,7 @@ export default function ReviewPage() {
       ? "Download the package, start a Docker QA environment (or external URL), then continue to Automation Coding."
       : isAutomationReview
         ? "Review generated Playwright automation before validation runs against the QA environment."
-        : "Developer: fix the reported failures, then confirm to trigger revalidation.";
+        : "Developer: download the revised guidelines, fix the app, upload the fixed package (and/or refresh QA URL), then confirm to continue Automation → Validation.";
 
   const actionLabel = isApproval
     ? actionMode === "approve"
@@ -276,13 +296,20 @@ export default function ReviewPage() {
           ? "Running Validation..."
           : "Approve Automation — Validate"
         : submitting
-          ? "Revalidating..."
-          : "Bug Fixed — Revalidate";
+          ? "Continuing bug-fix loop..."
+          : "Upload complete — Continue to Automation";
 
   const canConfirmFeature =
     !isFeatureDev ||
     Boolean(detail.feature_package_uploaded) ||
     Boolean(detail.qa_env_ready);
+
+  const canConfirmBugFix =
+    !isBugFix ||
+    Boolean(detail.feature_package_uploaded) ||
+    Boolean(detail.qa_env_ready);
+
+  const canConfirm = canConfirmFeature && canConfirmBugFix;
 
   return (
     <div className="space-y-4 min-w-0 max-w-full">
@@ -439,11 +466,15 @@ export default function ReviewPage() {
 
           <div className="border-t border-gray-100 pt-4 space-y-3">
             <label className="block text-sm font-medium text-gray-700">
-              Optional fallback: upload feature package
+              Or upload a runnable feature package (ZIP)
             </label>
+            <p className="text-xs text-gray-500">
+              Supported: static HTML, Node (package.json), Python (app.py/main.py), or Dockerfile.
+              Validation will run Playwright against the started app — same as Docker/URL.
+            </p>
             <input
               type="file"
-              accept=".zip,.json,.md,.txt,.ts,.js,.py"
+              accept=".zip,.html,.htm"
               onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
               className="block w-full max-w-full text-sm text-gray-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
             />
@@ -453,11 +484,14 @@ export default function ReviewPage() {
               disabled={!selectedFile || uploading}
               className="px-4 py-2.5 bg-slate-600 hover:bg-slate-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
             >
-              {uploading ? "Uploading..." : "Upload Feature Package"}
+              {uploading ? "Uploading & starting QA..." : "Upload Feature Package"}
             </button>
-            {detail.feature_package_uploaded && !detail.qa_env_ready && (
+            {detail.feature_package_uploaded && (
               <p className="text-sm text-green-700 break-all">
                 Uploaded: {detail.feature_package_name || "feature package"}
+                {detail.qa_env_ready && detail.qa_env_source?.startsWith("upload")
+                  ? ` — QA ready (${detail.qa_env_source}): ${detail.qa_base_url}`
+                  : ""}
               </p>
             )}
           </div>
@@ -479,8 +513,85 @@ export default function ReviewPage() {
         </ArtifactPanel>
       )}
 
+      {isBugFix &&
+        Array.isArray(
+          (detail.validation_report as Record<string, unknown> | null | undefined)
+            ?.runtime_artifacts
+        ) &&
+        (
+          (detail.validation_report as Record<string, unknown>)
+            .runtime_artifacts as Array<Record<string, unknown>>
+        ).length > 0 && (
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-5 space-y-3">
+            <div>
+              <h2 className="text-base font-semibold text-gray-900">
+                Playwright evidence
+              </h2>
+              <p className="text-xs text-gray-500 mt-1">
+                Auto-captured during Validation — use the page scrollbar (right side of the
+                content area) to see all screenshots. Click an image to open full size.
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(
+                (detail.validation_report as Record<string, unknown>)
+                  .runtime_artifacts as Array<Record<string, unknown>>
+              )
+                .filter(
+                  (a) =>
+                    a.kind === "screenshot" || String(a.name).endsWith(".png")
+                )
+                .map((a, i) => {
+                  const name = String(a.name || `shot-${i}.png`);
+                  const src = `/api/workflows/${threadId}/artifacts/${encodeURIComponent(name)}`;
+                  return (
+                    <figure
+                      key={`${name}-${i}`}
+                      className="border border-gray-200 rounded-lg overflow-hidden bg-white"
+                    >
+                      <a href={src} target="_blank" rel="noreferrer">
+                        <img
+                          src={src}
+                          alt={name}
+                          className="w-full max-h-64 object-contain bg-slate-50"
+                        />
+                      </a>
+                      <figcaption className="px-2 py-1.5 text-[11px] text-gray-600 break-all">
+                        {name}
+                      </figcaption>
+                    </figure>
+                  );
+                })}
+            </div>
+            <ul className="text-xs text-gray-600 space-y-1">
+              {(
+                (detail.validation_report as Record<string, unknown>)
+                  .runtime_artifacts as Array<Record<string, unknown>>
+              )
+                .filter(
+                  (a) => a.kind === "html" || String(a.name).endsWith(".html")
+                )
+                .map((a, i) => {
+                  const name = String(a.name || `page-${i}.html`);
+                  return (
+                    <li key={`${name}-${i}`}>
+                      <a
+                        className="text-blue-700 hover:underline"
+                        href={`/api/workflows/${threadId}/artifacts/${encodeURIComponent(name)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Open {name}
+                      </a>
+                    </li>
+                  );
+                })}
+            </ul>
+          </div>
+        )}
+
       {detail.failure_analysis && isBugFix && (
-        <ArtifactPanel title="Failure Analysis" defaultOpen>
+        <ArtifactPanel title="Failure Analysis" defaultOpen={false}>
           <JsonEditor
             label="Root causes and suggested fixes"
             value={detail.failure_analysis}
@@ -488,6 +599,112 @@ export default function ReviewPage() {
             readOnly
           />
         </ArtifactPanel>
+      )}
+
+      {isBugFix && detail.dev_guidelines && (
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-5 space-y-4">
+          <div>
+            <h2 className="text-base font-semibold">Bug-fix handoff</h2>
+            <p className="text-sm text-gray-500 mt-1">
+              Same flow as Feature Development: download the package (includes
+              <span className="font-medium text-gray-700"> tested_source/</span> from the
+              last upload, failure analysis, and revised guidelines), fix the product,
+              upload the fixed package (and/or refresh the QA environment), then continue.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={handleDownloadPackage}
+              disabled={downloading}
+              className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
+            >
+              {downloading ? "Preparing ZIP..." : "Download Bug-Fix Dev Package (ZIP)"}
+            </button>
+          </div>
+
+          <div className="border-t border-gray-100 pt-4 space-y-3">
+            <h3 className="text-sm font-semibold text-gray-800">QA Environment (optional refresh)</h3>
+            <p className="text-xs text-gray-500">
+              If the fixed UI is served from Docker / an external URL, register it again so
+              validation hits the updated app.
+            </p>
+            <button
+              type="button"
+              onClick={handleStartDemoQa}
+              disabled={startingQa}
+              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
+            >
+              {startingQa ? "Starting container..." : "Start Demo Docker QA (login app)"}
+            </button>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <input
+                type="text"
+                placeholder="Docker image (e.g. myorg/login:qa)"
+                value={dockerImage}
+                onChange={(e) => setDockerImage(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+              <input
+                type="text"
+                placeholder="Or external QA URL (http://...)"
+                value={externalUrl}
+                onChange={(e) => setExternalUrl(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handleStartCustomQa}
+              disabled={startingQa || (!dockerImage.trim() && !externalUrl.trim())}
+              className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
+            >
+              {startingQa ? "Registering..." : "Register QA Environment"}
+            </button>
+            {detail.qa_env_ready ? (
+              <p className="text-sm text-green-700 break-all">
+                QA ready ({detail.qa_env_source}): {detail.qa_base_url}
+                {detail.qa_docker_image ? ` — image ${detail.qa_docker_image}` : ""}
+              </p>
+            ) : (
+              <p className="text-sm text-amber-700">
+                Register a QA env and/or upload the fixed package before continuing.
+              </p>
+            )}
+          </div>
+
+          <div className="border-t border-gray-100 pt-4 space-y-3">
+            <label className="block text-sm font-medium text-gray-700">
+              Upload fixed feature package (ZIP)
+            </label>
+            <p className="text-xs text-gray-500">
+              Supported: static HTML, Node, Python, or Dockerfile. Playwright validates the started app.
+            </p>
+            <input
+              type="file"
+              accept=".zip,.html,.htm"
+              onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+              className="block w-full max-w-full text-sm text-gray-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+            />
+            <button
+              type="button"
+              onClick={handleUploadPackage}
+              disabled={!selectedFile || uploading}
+              className="px-4 py-2.5 bg-slate-600 hover:bg-slate-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
+            >
+              {uploading ? "Uploading & starting QA..." : "Upload Fixed Package"}
+            </button>
+            {detail.feature_package_uploaded && (
+              <p className="text-sm text-green-700 break-all">
+                Uploaded: {detail.feature_package_name || "fixed package"}
+                {detail.qa_env_ready && detail.qa_env_source?.startsWith("upload")
+                  ? ` — QA ready (${detail.qa_env_source}): ${detail.qa_base_url}`
+                  : ""}
+              </p>
+            )}
+          </div>
+        </div>
       )}
 
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-5">
@@ -498,8 +715,14 @@ export default function ReviewPage() {
               ? "Confirm Feature Development"
               : isAutomationReview
                 ? "Approve Automation Code"
-                : "Confirm Bug Fix"}
+                : "Confirm Bug Fix (after upload)"}
         </h2>
+        {isBugFix && (
+          <p className="text-xs text-gray-500 mb-3">
+            Continue stays disabled until a fixed package is uploaded or a QA environment is
+            registered — same rule as Feature Development.
+          </p>
+        )}
         {isApproval && detail.human_feedback && (
           <div className="mb-3 p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-900 break-words">
             <span className="font-medium">Last revision request: </span>
@@ -535,7 +758,7 @@ export default function ReviewPage() {
           <button
             type="button"
             onClick={handleAction}
-            disabled={submitting || !canConfirmFeature}
+            disabled={submitting || !canConfirm}
             className={`w-full sm:w-auto px-6 py-2.5 text-white rounded-lg font-semibold text-sm disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${
               isBugFix
                 ? "bg-red-600 hover:bg-red-700"
@@ -548,6 +771,11 @@ export default function ReviewPage() {
           >
             {actionLabel}
           </button>
+          {isBugFix && !canConfirmBugFix && (
+            <p className="text-xs text-amber-700 self-center">
+              Upload the fixed package or register a QA environment before continuing.
+            </p>
+          )}
         </div>
       </div>
     </div>

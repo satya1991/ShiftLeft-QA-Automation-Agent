@@ -105,7 +105,6 @@ class TestGraphStructure:
         node_names = set(compiled.nodes.keys())
         expected = {
             GraphNodes.CONTEXT,
-            GraphNodes.CONTRACT,
             GraphNodes.QA_TEST_ARCHITECT,
             GraphNodes.DEVELOPER_GUIDELINE,
             GraphNodes.AUTOMATION_CODING,
@@ -115,35 +114,37 @@ class TestGraphStructure:
             "__end__",
         }
         assert expected.issubset(node_names)
-        assert len(node_names) == 9
+        assert GraphNodes.CONTRACT not in node_names
+        assert len(node_names) == 8
 
 
 MOCK_CONTEXT = {
-    "business_objective": "User login",
-    "functional_requirments": ["Login form"],
-    "non_functional_requirments": [],
-    "business_rules": [],
-    "actors": ["User"],
-    "ui_screens": ["Login Page"],
-    "api_endpoints": ["/api/auth/login"],
-    "dependencies": [],
-    "risks": [],
-    "assumptions": [],
-}
-
-MOCK_CONTRACT = {
-    "feature_name": "Login",
-    "pages": [{
-        "page_name": "Login Page",
-        "page_url": "/login",
-        "locators": [{
-            "element_name": "Email",
-            "data_testid": "input-email",
-            "element_type": "input",
-            "description": "Email field",
+    "context_analysis": {
+        "business_objective": "User login",
+        "functional_requirments": ["Login form"],
+        "non_functional_requirments": [],
+        "business_rules": [],
+        "actors": ["User"],
+        "ui_screens": ["Login Page"],
+        "api_endpoints": ["/api/auth/login"],
+        "dependencies": [],
+        "risks": [],
+        "assumptions": [],
+    },
+    "locator_contract": {
+        "feature_name": "Login",
+        "pages": [{
+            "page_name": "Login Page",
+            "page_url": "/login",
+            "locators": [{
+                "element_name": "Email",
+                "data_testid": "input-email",
+                "element_type": "input",
+                "description": "Email field",
+            }],
         }],
-    }],
-    "shared_components": [],
+        "shared_components": [],
+    },
 }
 
 MOCK_TEST_PLAN = {
@@ -182,18 +183,36 @@ MOCK_TEST_PLAN = {
 
 class TestHITLInterrupt:
 
+    @patch("app.graph.nodes.context_node.JiraTool")
     @patch("app.agents.context.agent.LLMFactory")
-    @patch("app.agents.contract.agent.LLMFactory")
     @patch("app.agents.qa_test_architect.agent.LLMFactory")
     def test_pauses_after_qa_test_architect_for_approval(
-        self, mock_qa_factory, mock_contract_factory, mock_ctx_factory,
+        self, mock_qa_factory, mock_ctx_factory, mock_jira_cls,
     ):
+        mock_jira = MagicMock()
+        mock_jira.get_story.side_effect = RuntimeError("skip live jira in unit test")
+        mock_jira_cls.return_value = mock_jira
+
+        # Avoid live Jira blow-up: patch ContextNode.execute path by providing retrieved_context
+        # via a lightweight stub — instead stub JiraTool to return a minimal story.
+        from app.models.jira import JiraStory
+
+        mock_jira.get_story.side_effect = None
+        mock_jira.get_story.return_value = JiraStory(
+            key="TEST-1",
+            project="TEST",
+            summary="Login",
+            description="User can log in",
+            issue_type="Story",
+            status="To Do",
+            priority="Medium",
+        )
+
         mock_llm = MagicMock()
         mock_ctx_factory.create.return_value = mock_llm
-        mock_contract_factory.create.return_value = mock_llm
         mock_qa_factory.create.return_value = mock_llm
 
-        mock_llm.invoke.side_effect = [MOCK_CONTEXT, MOCK_CONTRACT, MOCK_TEST_PLAN]
+        mock_llm.invoke.side_effect = [MOCK_CONTEXT, MOCK_TEST_PLAN]
 
         builder = GraphBuilder()
         compiled = builder.build()
@@ -217,6 +236,8 @@ class TestHITLInterrupt:
             "feature_package_uploaded": False,
             "feature_package_path": None,
             "feature_package_name": None,
+            "last_tested_package_path": None,
+            "last_tested_package_name": None,
             "bug_fixed": False,
             "automation_approved": False,
             "automation_code": None,
@@ -244,4 +265,4 @@ class TestHITLInterrupt:
         assert state.get("automation_code") is None
         assert state.get("execution_status") == WorkflowStatus.AWAITING_REVIEW
         assert GraphNodes.DEVELOPER_GUIDELINE in list(snapshot.next)
-        assert mock_llm.invoke.call_count == 3
+        assert mock_llm.invoke.call_count == 2

@@ -70,17 +70,62 @@ class BaseLLM(ABC):
         repaired = repaired.replace("\ufeff", "")
         repaired = re.sub(r",\s*([}\]])", r"\1", repaired)
 
+        # Close an unfinished string if truncation cut mid-value.
+        in_string = False
+        escaped = False
+        for ch in repaired:
+            if in_string:
+                if escaped:
+                    escaped = False
+                elif ch == "\\":
+                    escaped = True
+                elif ch == '"':
+                    in_string = False
+            elif ch == '"':
+                in_string = True
+        if in_string:
+            repaired += '"'
+
+        repaired = re.sub(r",\s*$", "", repaired)
         open_braces = repaired.count("{") - repaired.count("}")
         open_brackets = repaired.count("[") - repaired.count("]")
-        if open_braces > 0:
-            repaired += "}" * open_braces
         if open_brackets > 0:
             repaired += "]" * open_brackets
+        if open_braces > 0:
+            repaired += "}" * open_braces
+        repaired = re.sub(r",\s*([}\]])", r"\1", repaired)
         return repaired
+
+    def _truncate_to_last_balanced_object(self, text: str) -> str:
+        """If JSON is truncated mid-structure, keep the longest prefix that parses."""
+        cleaned = text.strip()
+        if not cleaned.startswith("{"):
+            return cleaned
+        for end in range(len(cleaned), 1, -1):
+            chunk = cleaned[:end].rstrip()
+            if chunk[-1] not in ("}", "]"):
+                continue
+            try:
+                parsed = json.loads(chunk)
+                if isinstance(parsed, dict):
+                    return chunk
+            except json.JSONDecodeError:
+                repaired = self._repair_json(chunk)
+                try:
+                    parsed = json.loads(repaired)
+                    if isinstance(parsed, dict):
+                        return repaired
+                except json.JSONDecodeError:
+                    continue
+        return self._repair_json(cleaned)
 
     def _parse_json(self, content: Any) -> dict[str, Any]:
         cleaned = self._extract_json(content)
-        candidates = [cleaned, self._repair_json(cleaned)]
+        candidates = [
+            cleaned,
+            self._repair_json(cleaned),
+            self._truncate_to_last_balanced_object(cleaned),
+        ]
 
         last_error: Exception | None = None
         for candidate in candidates:

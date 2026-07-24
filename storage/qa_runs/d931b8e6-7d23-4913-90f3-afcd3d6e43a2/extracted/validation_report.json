@@ -1,0 +1,115 @@
+{
+  "passed": false,
+  "total_checks": 23,
+  "passed_checks": 15,
+  "failed_checks": 8,
+  "issues": [
+    {
+      "severity": "info",
+      "category": "missing_assertion",
+      "file_name": "",
+      "line": null,
+      "message": "QA Test Architect case 'Accessibility' may not have a corresponding Playwright test.",
+      "suggestion": ""
+    },
+    {
+      "severity": "info",
+      "category": "missing_assertion",
+      "file_name": "",
+      "line": null,
+      "message": "QA Test Architect case 'Rate Limiting' may not have a corresponding Playwright test.",
+      "suggestion": ""
+    },
+    {
+      "severity": "error",
+      "category": "runtime",
+      "file_name": "",
+      "line": null,
+      "message": "Runtime check failed: testid:login-email-input \u2014 Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-email-input\").first\n",
+      "suggestion": "Ensure the QA app (Docker URL or uploaded package) exposes the expected data-testid attributes from the locator contract."
+    },
+    {
+      "severity": "error",
+      "category": "runtime",
+      "file_name": "",
+      "line": null,
+      "message": "Runtime check failed: testid:login-password-input \u2014 Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-password-input\").first\n",
+      "suggestion": "Ensure the QA app (Docker URL or uploaded package) exposes the expected data-testid attributes from the locator contract."
+    },
+    {
+      "severity": "error",
+      "category": "runtime",
+      "file_name": "",
+      "line": null,
+      "message": "Runtime check failed: testid:login-remember-me \u2014 Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-remember-me\").first\n",
+      "suggestion": "Ensure the QA app (Docker URL or uploaded package) exposes the expected data-testid attributes from the locator contract."
+    },
+    {
+      "severity": "error",
+      "category": "runtime",
+      "file_name": "",
+      "line": null,
+      "message": "Runtime check failed: testid:login-forgot-password \u2014 Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-forgot-password\").first\n",
+      "suggestion": "Ensure the QA app (Docker URL or uploaded package) exposes the expected data-testid attributes from the locator contract."
+    },
+    {
+      "severity": "error",
+      "category": "runtime",
+      "file_name": "",
+      "line": null,
+      "message": "Runtime check failed: testid:login-submit-btn \u2014 Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-submit-btn\").first\n",
+      "suggestion": "Ensure the QA app (Docker URL or uploaded package) exposes the expected data-testid attributes from the locator contract."
+    },
+    {
+      "severity": "error",
+      "category": "runtime",
+      "file_name": "",
+      "line": null,
+      "message": "Runtime check failed: testid:login-error-banner \u2014 Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-error-banner\").first\n",
+      "suggestion": "Ensure the QA app (Docker URL or uploaded package) exposes the expected data-testid attributes from the locator contract."
+    }
+  ],
+  "summary": "Validation FAILED: 15/23 checks passed. Locator coverage: 100%. BDD/automation coverage: 75%. Playwright against http://127.0.0.1:61090: 1/7 checks passed \u2014 Missing data-testid 'login-email-input'; Missing data-testid 'login-password-input'; Missing data-testid 'login-remember-me'",
+  "locator_coverage_percent": 100.0,
+  "bdd_coverage_percent": 75.0,
+  "runtime_passed": false,
+  "runtime_summary": "Playwright against http://127.0.0.1:61090: 1/7 checks passed \u2014 Missing data-testid 'login-email-input'; Missing data-testid 'login-password-input'; Missing data-testid 'login-remember-me'",
+  "runtime_base_url": "http://127.0.0.1:61090",
+  "runtime_checks": [
+    {
+      "name": "page_load",
+      "passed": true,
+      "detail": "Loaded http://127.0.0.1:61090"
+    },
+    {
+      "name": "testid:login-email-input",
+      "passed": false,
+      "detail": "Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-email-input\").first\n"
+    },
+    {
+      "name": "testid:login-password-input",
+      "passed": false,
+      "detail": "Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-password-input\").first\n"
+    },
+    {
+      "name": "testid:login-remember-me",
+      "passed": false,
+      "detail": "Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-remember-me\").first\n"
+    },
+    {
+      "name": "testid:login-forgot-password",
+      "passed": false,
+      "detail": "Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-forgot-password\").first\n"
+    },
+    {
+      "name": "testid:login-submit-btn",
+      "passed": false,
+      "detail": "Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-submit-btn\").first\n"
+    },
+    {
+      "name": "testid:login-error-banner",
+      "passed": false,
+      "detail": "Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-error-banner\").first\n"
+    }
+  ]
+}

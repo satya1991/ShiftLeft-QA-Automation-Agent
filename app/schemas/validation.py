@@ -25,3 +25,5 @@ class ValidationReport(BaseModel):
     runtime_summary: str = ""
     runtime_base_url: str | None = None
     runtime_checks: list[dict] = Field(default_factory=list)
+    runtime_artifacts: list[dict] = Field(default_factory=list)
+    runtime_artifacts_dir: str | None = None

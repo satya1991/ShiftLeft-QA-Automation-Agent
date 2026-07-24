@@ -29,6 +29,9 @@ class WorkflowState(TypedDict):
     feature_package_uploaded: bool
     feature_package_path: str | None
     feature_package_name: str | None
+    # Durable pointer to the package that was last validated (survives bug-fix reset)
+    last_tested_package_path: str | None
+    last_tested_package_name: str | None
 
     qa_docker_image: str | None
     qa_container_id: str | None
@@ -38,6 +41,7 @@ class WorkflowState(TypedDict):
     qa_base_url: str | None
     qa_env_ready: bool
     qa_env_source: str | None
+    qa_process_pid: int | None
 
     bug_fixed: bool
     automation_approved: bool

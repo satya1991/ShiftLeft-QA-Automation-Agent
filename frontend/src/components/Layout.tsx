@@ -1,14 +1,15 @@
 import { Link, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
 import { useAuth } from "../context/AuthContext";
+import ObservabilityDrawer from "./ObservabilityDrawer";
 
 export default function Layout({ children }: { children: ReactNode }) {
   const location = useLocation();
   const { user, logout } = useAuth();
 
   return (
-    <div className="h-dvh max-h-dvh flex flex-col bg-gray-50 overflow-hidden">
-      <header className="bg-white border-b border-gray-200 shadow-sm shrink-0 z-20">
+    <div className="min-h-dvh flex flex-col bg-gray-50">
+      <header className="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-20">
         <div className="max-w-6xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-3">
           <Link to="/" className="flex items-center gap-2 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-600 to-cyan-400 flex items-center justify-center shrink-0">
@@ -34,6 +35,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               >
                 Dashboard
               </Link>
+              <ObservabilityDrawer />
             </nav>
 
             {user && (
@@ -57,13 +59,13 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden w-full">
-        <div className="max-w-6xl mx-auto w-full min-w-0 px-3 sm:px-6 py-4 sm:py-6 box-border">
+      <main className="flex-1 w-full">
+        <div className="max-w-6xl mx-auto w-full min-w-0 px-3 sm:px-6 py-4 sm:py-6 pb-16 box-border">
           {children}
         </div>
       </main>
 
-      <footer className="bg-white border-t border-gray-200 py-2.5 text-center text-xs text-gray-400 shrink-0">
+      <footer className="bg-white border-t border-gray-200 py-2.5 text-center text-xs text-gray-400 mt-auto">
         ShiftLeft QA Platform &mdash; Contract-Driven AI Testing
       </footer>
     </div>

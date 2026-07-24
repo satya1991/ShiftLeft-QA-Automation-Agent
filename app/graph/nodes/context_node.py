@@ -26,7 +26,10 @@ class ContextNode(BaseNode):
 
     @property
     def jira_stage_message(self) -> str:
-        return "[Shift-Left QA] Context retrieval and business understanding completed."
+        return (
+            "[Shift-Left QA] Context Agent (Business Analyst) completed: "
+            "business context analysis and data-testid locator contract generated."
+        )
 
     def execute(self, state: WorkflowState) -> WorkflowState:
         context_parts: list[str] = []

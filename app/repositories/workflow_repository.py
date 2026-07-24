@@ -27,7 +27,7 @@ class WorkflowRepository:
         return list(self.db.scalars(stmt).all())
 
     def find_all(self) -> list[Workflow]:
-        stmt = select(Workflow)
+        stmt = select(Workflow).order_by(Workflow.updated_at.desc())
         return list(self.db.scalars(stmt).all())
 
     def update(self, workflow: Workflow) -> Workflow:

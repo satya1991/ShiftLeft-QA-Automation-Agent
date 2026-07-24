@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { api, type LifecycleStep, type WorkflowResult } from "../api/client";
 import JsonEditor from "../components/JsonEditor";
 import JiraStatusButton from "../components/JiraStatusButton";
@@ -97,10 +97,13 @@ function LifecycleDrawer({
 
 export default function ResultPage() {
   const { threadId } = useParams<{ threadId: string }>();
+  const navigate = useNavigate();
   const [result, setResult] = useState<WorkflowResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [expandAll, setExpandAll] = useState(false);
+  const [rerouting, setRerouting] = useState(false);
 
   useEffect(() => {
     if (!threadId) return;
@@ -134,16 +137,53 @@ export default function ResultPage() {
   const report = result.validation_report as Record<string, unknown> | null;
   const passed = report?.passed === true;
   const lifecycle = result.lifecycle || [];
+  const stateAvailable = result.state_available !== false;
+  const title =
+    result.status === "COMPLETED"
+      ? "Workflow Completed"
+      : result.status === "FAILED"
+        ? "Workflow Failed"
+        : result.status === "AWAITING_BUG_FIX"
+          ? "Bug Fix In Progress"
+          : stateAvailable
+            ? "Workflow Result"
+            : "Workflow Record";
+
+  const needsBugFixLoop =
+    stateAvailable &&
+    Boolean(threadId) &&
+    (passed === false ||
+      result.status === "FAILED" ||
+      result.status === "AWAITING_BUG_FIX" ||
+      report?.runtime_passed === false);
+
+  async function handleRerouteToGuidelines() {
+    if (!threadId) return;
+    setRerouting(true);
+    setActionError("");
+    try {
+      const res = await api.rerouteValidationFailures(threadId);
+      navigate(`/review/${res.thread_id}`);
+    } catch (err: unknown) {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to reroute to Developer Guideline"
+      );
+    } finally {
+      setRerouting(false);
+    }
+  }
 
   return (
     <div className="space-y-4 min-w-0 max-w-full">
       <div className="flex items-start justify-between gap-3 min-w-0">
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Workflow Completed</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">{title}</h1>
           <p className="text-sm text-gray-500 mt-1 break-words">
             {result.jira_key}
-            {result.project_key ? ` (${result.project_key})` : ""} — review the full
-            Shift-Left lifecycle below
+            {result.project_key ? ` (${result.project_key})` : ""}
+            {stateAvailable
+              ? " — review the full Shift-Left lifecycle below"
+              : " — metadata from Postgres (live artifacts unavailable)"}
           </p>
         </div>
         <div className="flex flex-col sm:flex-row items-end sm:items-center gap-2 shrink-0">
@@ -161,6 +201,24 @@ export default function ResultPage() {
           </span>
         </div>
       </div>
+
+      {!stateAvailable && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <p className="font-medium mb-1">Live graph state unavailable</p>
+          <p className="text-amber-800/90">
+            {result.notice ||
+              "Artifacts were lost after an API restart. Postgres still stores this run’s status and Jira key."}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <Link to="/" className="text-indigo-700 font-medium hover:underline">
+              Back to Dashboard
+            </Link>
+            <span className="text-amber-700/80 text-xs self-center">
+              Thread: {result.thread_id}
+            </span>
+          </div>
+        </div>
+      )}
 
       {report && (
         <div
@@ -246,6 +304,64 @@ export default function ResultPage() {
                     )}
                   </ul>
                 )}
+
+              {Array.isArray(report.runtime_artifacts) &&
+                (report.runtime_artifacts as Array<Record<string, unknown>>).length >
+                  0 && (
+                  <div className="mt-4 space-y-3">
+                    <p className="text-xs font-semibold text-gray-800">
+                      Playwright artifacts (auto-captured)
+                    </p>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {(
+                        report.runtime_artifacts as Array<Record<string, unknown>>
+                      )
+                        .filter((a) => a.kind === "screenshot" || String(a.name).endsWith(".png"))
+                        .map((a, i) => {
+                          const name = String(a.name || `shot-${i}.png`);
+                          const tid = threadId || result?.thread_id || "";
+                          const src = `/api/workflows/${tid}/artifacts/${encodeURIComponent(name)}`;
+                          return (
+                            <figure
+                              key={`${name}-${i}`}
+                              className="border border-gray-200 rounded-lg overflow-hidden bg-white"
+                            >
+                              <img
+                                src={src}
+                                alt={name}
+                                className="w-full max-h-56 object-contain bg-slate-50"
+                              />
+                              <figcaption className="px-2 py-1.5 text-[11px] text-gray-600 break-all">
+                                {name}
+                              </figcaption>
+                            </figure>
+                          );
+                        })}
+                    </div>
+                    <ul className="text-xs text-gray-600 space-y-1">
+                      {(
+                        report.runtime_artifacts as Array<Record<string, unknown>>
+                      )
+                        .filter((a) => a.kind === "html" || String(a.name).endsWith(".html"))
+                        .map((a, i) => {
+                          const name = String(a.name || `page-${i}.html`);
+                          const tid = threadId || result?.thread_id || "";
+                          return (
+                            <li key={`${name}-${i}`}>
+                              <a
+                                className="text-blue-700 hover:underline"
+                                href={`/api/workflows/${tid}/artifacts/${encodeURIComponent(name)}`}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                Open {name}
+                              </a>
+                            </li>
+                          );
+                        })}
+                    </ul>
+                  </div>
+                )}
             </div>
           )}
 
@@ -255,6 +371,37 @@ export default function ResultPage() {
               only). Start a Docker QA environment at HITL #2 before confirming.
             </p>
           )}
+
+          {needsBugFixLoop && (
+            <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-3">
+              <button
+                type="button"
+                onClick={() => void handleRerouteToGuidelines()}
+                disabled={rerouting}
+                className="px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
+              >
+                {rerouting
+                  ? "Sending to Developer Guideline..."
+                  : "Send failures to Developer Guideline"}
+              </button>
+              <p className="text-xs text-red-800/80">
+                Restarts the bug-fix loop: revised guidelines → development team → revalidation
+                until checks pass.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {actionError && (
+        <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm break-words">
+          {actionError}
+        </div>
+      )}
+
+      {error && !result && (
+        <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm break-words">
+          {error}
         </div>
       )}
 
@@ -276,14 +423,22 @@ export default function ResultPage() {
         </div>
 
         <div className="space-y-3" key={expandAll ? "open" : "closed"}>
-          {lifecycle.map((step, idx) => (
-            <LifecycleDrawer
-              key={`${step.id}-${expandAll}`}
-              step={step}
-              result={result}
-              defaultOpen={expandAll || idx === lifecycle.length - 1}
-            />
-          ))}
+          {lifecycle.length === 0 ? (
+            <p className="text-sm text-gray-400">
+              {stateAvailable
+                ? "No lifecycle steps recorded for this run."
+                : "Lifecycle artifacts are not available for this record."}
+            </p>
+          ) : (
+            lifecycle.map((step, idx) => (
+              <LifecycleDrawer
+                key={`${step.id}-${expandAll}`}
+                step={step}
+                result={result}
+                defaultOpen={expandAll || idx === lifecycle.length - 1}
+              />
+            ))
+          )}
         </div>
 
         {result.human_feedback && (

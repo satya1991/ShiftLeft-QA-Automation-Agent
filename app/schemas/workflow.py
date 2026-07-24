@@ -40,6 +40,7 @@ class PendingReviewDetail(BaseModel):
     feature_package_uploaded: bool = False
     feature_package_name: str | None = None
     failure_analysis: dict[str, Any] | None = None
+    validation_report: dict[str, Any] | None = None
     human_feedback: str | None = None
     qa_env_ready: bool = False
     qa_base_url: str | None = None
@@ -95,11 +96,13 @@ class JiraTicketStatusResponse(BaseModel):
     status: str
     priority: str | None = None
     issue_type: str | None = None
-    assignee: str | None = None
+    assignee: str | None = None  # stage owner (agent / HITL role)
+    jira_assignee: str | None = None  # real Atlassian assignee
     reporter: str | None = None
     updated: str | None = None
     url: str | None = None
     workflow_status: str | None = None
+    current_stage: str | None = None
     recent_comments: list[dict[str, Any]] = Field(default_factory=list)
     source: str = "live"  # live | mock
     notice: str | None = None
@@ -122,3 +125,5 @@ class WorkflowResultResponse(BaseModel):
     validation_report: dict[str, Any] | None = None
     failure_analysis: dict[str, Any] | None = None
     lifecycle: list[dict[str, Any]] = Field(default_factory=list)
+    state_available: bool = True
+    notice: str | None = None

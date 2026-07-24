@@ -1,0 +1,26 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Login</title><style>
+body{font-family:Arial;background:#f4f6f9;display:flex;justify-content:center;align-items:center;height:100vh;margin:0}.card{background:#fff;padding:30px;border-radius:8px;box-shadow:0 3px 10px rgba(0,0,0,.2);width:360px}label{display:block;margin-top:12px;font-weight:bold}input[type=email],input[type=password]{width:100%;padding:10px;box-sizing:border-box}.row{display:flex;justify-content:space-between;margin-top:12px;font-size:14px}button{width:100%;margin-top:16px;padding:12px}.error{display:none;background:#fee;color:#900;padding:8px;margin-top:10px}.spinner{display:none;text-align:center;margin-top:10px}small{display:none;color:#b00020}
+</style></head><body><div class="card"><h2>Sign In</h2>
+<label>Email</label><input id="email" type="email" data-testid="login-email-input"><small id="emailErr">Invalid email address</small>
+<label>Password</label><input id="password" type="password" data-testid="login-password-input"><small id="pwdErr">Password must be at least 8 characters long</small>
+<div class="row"><label><input type="checkbox" data-testid="login-remember-me"> Remember Me</label><a href="/forgot-password" data-testid="login-forgot-password">Forgot Password?</a></div>
+<div class="error" data-testid="login-error-banner" role="alert">Invalid email or password</div>
+<div class="spinner" data-testid="loading-spinner">Loading...</div>
+<button id="loginBtn" data-testid="login-submit-btn">Sign In</button></div>
+<script>
+let failed=0;
+loginBtn.onclick=()=>{
+emailErr.style.display='none';pwdErr.style.display='none';
+let ok=true;
+if(!email.value||!/\S+@\S+\.\S+/.test(email.value)){emailErr.style.display='block';ok=false;}
+if(!password.value||password.value.length<8){pwdErr.style.display='block';ok=false;}
+if(!ok)return;
+document.querySelector('[data-testid="loading-spinner"]').style.display='block';
+setTimeout(()=>{
+document.querySelector('[data-testid="loading-spinner"]').style.display='none';
+const banner=document.querySelector('[data-testid="login-error-banner"]');
+if(email.value==="user@example.com"&&password.value==="Password123"){location.href="/dashboard";}
+else{failed++;banner.textContent=failed>=5?"Account locked due to excessive failed login attempts":"Invalid email or password";banner.style.display='block';}
+},800);
+}
+</script></body></html>

@@ -35,7 +35,7 @@ class DeveloperGuidelineAgent(BaseAgent):
 
         contract = state.get("locator_contract")
         if contract:
-            parts.append(f"Locator Contract (from Contract Agent):\n{json.dumps(contract, indent=2)}")
+            parts.append(f"Locator Contract:\n{json.dumps(contract, indent=2)}")
 
         plan = state.get("test_plan")
         if plan:

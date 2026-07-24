@@ -1,5 +1,3 @@
-import json
-
 from app.agents.base.base_agent import BaseAgent
 from app.agents.context.parser import ContextParser
 from app.agents.context.prompt import CONTEXT_AGENT_SYSTEM_PROMPT
@@ -22,11 +20,11 @@ class ContextAgent(BaseAgent):
             user_prompt=user_prompt,
         )
 
-        analysis = ContextParser.parse(raw)
+        analysis, contract = ContextParser.parse_bundle(raw)
 
         return {
             "context_analysis": analysis.model_dump(),
-            "retrieved_context": json.dumps(raw, default=str),
+            "locator_contract": contract.model_dump(),
         }
 
     @staticmethod
@@ -46,5 +44,10 @@ class ContextAgent(BaseAgent):
 
         if not parts:
             parts.append("No context provided. Analyse based on general best practices.")
+
+        parts.append(
+            "Produce BOTH context_analysis and locator_contract in a single JSON object. "
+            "The locator_contract.pages array must not be empty when UI screens exist."
+        )
 
         return "\n\n".join(parts)

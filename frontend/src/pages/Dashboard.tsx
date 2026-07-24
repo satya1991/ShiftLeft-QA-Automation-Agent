@@ -1,5 +1,6 @@
 import StartWorkflow from "../components/StartWorkflow";
 import PendingReviews from "../components/PendingReviews";
+import WorkflowHistory from "../components/WorkflowHistory";
 
 export default function Dashboard() {
   return (
@@ -15,6 +16,7 @@ export default function Dashboard() {
 
       <StartWorkflow />
       <PendingReviews />
+      <WorkflowHistory />
     </div>
   );
 }
