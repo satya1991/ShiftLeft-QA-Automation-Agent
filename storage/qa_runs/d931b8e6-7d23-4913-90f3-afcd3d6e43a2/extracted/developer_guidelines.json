@@ -1,0 +1,83 @@
+{
+  "feature_name": "",
+  "data_testid_requirements": [
+    {
+      "element_description": "Email address field",
+      "data_testid": "login-email-input",
+      "html_element": "input",
+      "notes": ""
+    },
+    {
+      "element_description": "Password field",
+      "data_testid": "login-password-input",
+      "html_element": "input",
+      "notes": ""
+    },
+    {
+      "element_description": "Remember me checkbox",
+      "data_testid": "login-remember-me",
+      "html_element": "checkbox",
+      "notes": ""
+    },
+    {
+      "element_description": "Forgot password link",
+      "data_testid": "login-forgot-password",
+      "html_element": "link",
+      "notes": ""
+    },
+    {
+      "element_description": "Sign in button",
+      "data_testid": "login-submit-btn",
+      "html_element": "button",
+      "notes": ""
+    },
+    {
+      "element_description": "Error message banner",
+      "data_testid": "login-error-banner",
+      "html_element": "alert",
+      "notes": ""
+    }
+  ],
+  "api_contracts": [
+    {
+      "method": "POST",
+      "endpoint": "/api/auth/login",
+      "request_body": {
+        "value": "{\n  \"email\": \"string\",\n  \"password\": \"string\"\n}"
+      },
+      "response_body": {
+        "value": "{\n  \"token\": \"string\"\n}"
+      },
+      "status_codes": [],
+      "description": "Login API endpoint"
+    }
+  ],
+  "validation_rules": [
+    "{'field': 'email', 'condition': 'required', 'message': 'Email is required'}",
+    "{'field': 'email', 'condition': 'email', 'message': 'Invalid email address'}",
+    "{'field': 'password', 'condition': 'required', 'message': 'Password is required'}",
+    "{'field': 'password', 'condition': 'minLength:8', 'message': 'Password must be at least 8 characters long'}"
+  ],
+  "error_messages": [
+    {
+      "field": "email",
+      "condition": "invalid",
+      "message": "Invalid email or password"
+    },
+    {
+      "field": "password",
+      "condition": "invalid",
+      "message": "Invalid email or password"
+    }
+  ],
+  "coding_standards": [
+    "Follow standard professional guidelines for coding"
+  ],
+  "accessibility_requirements": [
+    "WCAG 2.1 AA compliance"
+  ],
+  "state_management_notes": [
+    "Use a state management library to manage user session"
+  ],
+  "dependencies": []
+}

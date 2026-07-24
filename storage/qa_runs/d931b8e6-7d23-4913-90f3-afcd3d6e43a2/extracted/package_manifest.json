@@ -1,0 +1,1066 @@
+{
+  "jira_key": "SCRUM-20",
+  "project_key": "SCRUM",
+  "thread_id": "73c5074e-9f14-408e-8518-4f1a5ceae319",
+  "package_kind": "bug_fix",
+  "locator_contract": {
+    "feature_name": "user-login",
+    "pages": [
+      {
+        "page_name": "Login Page",
+        "page_url": "/login",
+        "locators": [
+          {
+            "element_name": "Email Input",
+            "data_testid": "login-email-input",
+            "element_type": "input",
+            "description": "Email address field"
+          },
+          {
+            "element_name": "Password Input",
+            "data_testid": "login-password-input",
+            "element_type": "input",
+            "description": "Password field"
+          },
+          {
+            "element_name": "Remember Me",
+            "data_testid": "login-remember-me",
+            "element_type": "checkbox",
+            "description": "Remember me checkbox"
+          },
+          {
+            "element_name": "Forgot Password Link",
+            "data_testid": "login-forgot-password",
+            "element_type": "link",
+            "description": "Forgot password link"
+          },
+          {
+            "element_name": "Submit Button",
+            "data_testid": "login-submit-btn",
+            "element_type": "button",
+            "description": "Sign in button"
+          },
+          {
+            "element_name": "Error Banner",
+            "data_testid": "login-error-banner",
+            "element_type": "alert",
+            "description": "Error message banner"
+          }
+        ]
+      }
+    ],
+    "shared_components": []
+  },
+  "dev_guidelines": {
+    "feature_name": "",
+    "data_testid_requirements": [
+      {
+        "element_description": "Email address field",
+        "data_testid": "login-email-input",
+        "html_element": "input",
+        "notes": ""
+      },
+      {
+        "element_description": "Password field",
+        "data_testid": "login-password-input",
+        "html_element": "input",
+        "notes": ""
+      },
+      {
+        "element_description": "Remember me checkbox",
+        "data_testid": "login-remember-me",
+        "html_element": "checkbox",
+        "notes": ""
+      },
+      {
+        "element_description": "Forgot password link",
+        "data_testid": "login-forgot-password",
+        "html_element": "link",
+        "notes": ""
+      },
+      {
+        "element_description": "Sign in button",
+        "data_testid": "login-submit-btn",
+        "html_element": "button",
+        "notes": ""
+      },
+      {
+        "element_description": "Error message banner",
+        "data_testid": "login-error-banner",
+        "html_element": "alert",
+        "notes": ""
+      }
+    ],
+    "api_contracts": [
+      {
+        "method": "POST",
+        "endpoint": "/api/auth/login",
+        "request_body": {
+          "value": "{\n  \"email\": \"string\",\n  \"password\": \"string\"\n}"
+        },
+        "response_body": {
+          "value": "{\n  \"token\": \"string\"\n}"
+        },
+        "status_codes": [],
+        "description": "Login API endpoint"
+      }
+    ],
+    "validation_rules": [
+      "{'field': 'email', 'condition': 'required', 'message': 'Email is required'}",
+      "{'field': 'email', 'condition': 'email', 'message': 'Invalid email address'}",
+      "{'field': 'password', 'condition': 'required', 'message': 'Password is required'}",
+      "{'field': 'password', 'condition': 'minLength:8', 'message': 'Password must be at least 8 characters long'}"
+    ],
+    "error_messages": [
+      {
+        "field": "email",
+        "condition": "invalid",
+        "message": "Invalid email or password"
+      },
+      {
+        "field": "password",
+        "condition": "invalid",
+        "message": "Invalid email or password"
+      }
+    ],
+    "coding_standards": [
+      "Follow standard professional guidelines for coding"
+    ],
+    "accessibility_requirements": [
+      "WCAG 2.1 AA compliance"
+    ],
+    "state_management_notes": [
+      "Use a state management library to manage user session"
+    ],
+    "dependencies": []
+  },
+  "bdd_test_cases": [
+    {
+      "scenario_name": "Valid Login",
+      "tags": [
+        "positive"
+      ],
+      "steps": [
+        {
+          "keyword": "And",
+          "step": "Enter valid email and password"
+        },
+        {
+          "keyword": "And",
+          "step": "Click submit button"
+        },
+        {
+          "keyword": "And",
+          "step": "Verify redirect to /dashboard"
+        }
+      ],
+      "priority": "high",
+      "related_data_testids": [
+        "login-email-input",
+        "login-password-input",
+        "login-submit-btn"
+      ]
+    },
+    {
+      "scenario_name": "Invalid Email",
+      "tags": [
+        "negative"
+      ],
+      "steps": [
+        {
+          "keyword": "And",
+          "step": "Enter invalid email and valid password"
+        },
+        {
+          "keyword": "And",
+          "step": "Click submit button"
+        },
+        {
+          "keyword": "And",
+          "step": "Verify error message"
+        }
+      ],
+      "priority": "medium",
+      "related_data_testids": [
+        "login-email-input",
+        "login-password-input",
+        "login-submit-btn",
+        "login-error-banner"
+      ]
+    },
+    {
+      "scenario_name": "Invalid Password",
+      "tags": [
+        "negative"
+      ],
+      "steps": [
+        {
+          "keyword": "And",
+          "step": "Enter valid email and invalid password"
+        },
+        {
+          "keyword": "And",
+          "step": "Click submit button"
+        },
+        {
+          "keyword": "And",
+          "step": "Verify error message"
+        }
+      ],
+      "priority": "medium",
+      "related_data_testids": [
+        "login-email-input",
+        "login-password-input",
+        "login-submit-btn",
+        "login-error-banner"
+      ]
+    },
+    {
+      "scenario_name": "Empty Fields",
+      "tags": [
+        "negative"
+      ],
+      "steps": [
+        {
+          "keyword": "And",
+          "step": "Leave email and password fields empty"
+        },
+        {
+          "keyword": "And",
+          "step": "Click submit button"
+        },
+        {
+          "keyword": "And",
+          "step": "Verify error message"
+        }
+      ],
+      "priority": "low",
+      "related_data_testids": [
+        "login-email-input",
+        "login-password-input",
+        "login-submit-btn",
+        "login-error-banner"
+      ]
+    },
+    {
+      "scenario_name": "Forgot Password",
+      "tags": [
+        "positive"
+      ],
+      "steps": [
+        {
+          "keyword": "And",
+          "step": "Click forgot password link"
+        },
+        {
+          "keyword": "And",
+          "step": "Verify redirect to forgot password page"
+        }
+      ],
+      "priority": "low",
+      "related_data_testids": [
+        "login-forgot-password"
+      ]
+    },
+    {
+      "scenario_name": "Remember Me",
+      "tags": [
+        "positive"
+      ],
+      "steps": [
+        {
+          "keyword": "And",
+          "step": "Check remember me checkbox"
+        },
+        {
+          "keyword": "And",
+          "step": "Enter valid email and password"
+        },
+        {
+          "keyword": "And",
+          "step": "Click submit button"
+        },
+        {
+          "keyword": "And",
+          "step": "Verify redirect to /dashboard"
+        }
+      ],
+      "priority": "low",
+      "related_data_testids": [
+        "login-remember-me",
+        "login-email-input",
+        "login-password-input",
+        "login-submit-btn"
+      ]
+    },
+    {
+      "scenario_name": "Rate Limiting",
+      "tags": [
+        "negative"
+      ],
+      "steps": [
+        {
+          "keyword": "And",
+          "step": "Enter invalid email and password 5 times"
+        },
+        {
+          "keyword": "And",
+          "step": "Verify account lockout message"
+        }
+      ],
+      "priority": "medium",
+      "related_data_testids": [
+        "login-email-input",
+        "login-password-input",
+        "login-submit-btn",
+        "login-error-banner"
+      ]
+    },
+    {
+      "scenario_name": "Accessibility",
+      "tags": [
+        "accessibility"
+      ],
+      "steps": [
+        {
+          "keyword": "And",
+          "step": "Verify page meets WCAG 2.1 AA standards"
+        }
+      ],
+      "priority": "high",
+      "related_data_testids": []
+    }
+  ],
+  "test_plan": {
+    "feature_name": "",
+    "feature_description": "",
+    "scenarios": [
+      {
+        "scenario_name": "Valid Login",
+        "tags": [
+          "positive"
+        ],
+        "steps": [
+          {
+            "keyword": "And",
+            "step": "Enter valid email and password"
+          },
+          {
+            "keyword": "And",
+            "step": "Click submit button"
+          },
+          {
+            "keyword": "And",
+            "step": "Verify redirect to /dashboard"
+          }
+        ],
+        "priority": "high",
+        "related_data_testids": [
+          "login-email-input",
+          "login-password-input",
+          "login-submit-btn"
+        ]
+      },
+      {
+        "scenario_name": "Invalid Email",
+        "tags": [
+          "negative"
+        ],
+        "steps": [
+          {
+            "keyword": "And",
+            "step": "Enter invalid email and valid password"
+          },
+          {
+            "keyword": "And",
+            "step": "Click submit button"
+          },
+          {
+            "keyword": "And",
+            "step": "Verify error message"
+          }
+        ],
+        "priority": "medium",
+        "related_data_testids": [
+          "login-email-input",
+          "login-password-input",
+          "login-submit-btn",
+          "login-error-banner"
+        ]
+      },
+      {
+        "scenario_name": "Invalid Password",
+        "tags": [
+          "negative"
+        ],
+        "steps": [
+          {
+            "keyword": "And",
+            "step": "Enter valid email and invalid password"
+          },
+          {
+            "keyword": "And",
+            "step": "Click submit button"
+          },
+          {
+            "keyword": "And",
+            "step": "Verify error message"
+          }
+        ],
+        "priority": "medium",
+        "related_data_testids": [
+          "login-email-input",
+          "login-password-input",
+          "login-submit-btn",
+          "login-error-banner"
+        ]
+      },
+      {
+        "scenario_name": "Empty Fields",
+        "tags": [
+          "negative"
+        ],
+        "steps": [
+          {
+            "keyword": "And",
+            "step": "Leave email and password fields empty"
+          },
+          {
+            "keyword": "And",
+            "step": "Click submit button"
+          },
+          {
+            "keyword": "And",
+            "step": "Verify error message"
+          }
+        ],
+        "priority": "low",
+        "related_data_testids": [
+          "login-email-input",
+          "login-password-input",
+          "login-submit-btn",
+          "login-error-banner"
+        ]
+      },
+      {
+        "scenario_name": "Forgot Password",
+        "tags": [
+          "positive"
+        ],
+        "steps": [
+          {
+            "keyword": "And",
+            "step": "Click forgot password link"
+          },
+          {
+            "keyword": "And",
+            "step": "Verify redirect to forgot password page"
+          }
+        ],
+        "priority": "low",
+        "related_data_testids": [
+          "login-forgot-password"
+        ]
+      },
+      {
+        "scenario_name": "Remember Me",
+        "tags": [
+          "positive"
+        ],
+        "steps": [
+          {
+            "keyword": "And",
+            "step": "Check remember me checkbox"
+          },
+          {
+            "keyword": "And",
+            "step": "Enter valid email and password"
+          },
+          {
+            "keyword": "And",
+            "step": "Click submit button"
+          },
+          {
+            "keyword": "And",
+            "step": "Verify redirect to /dashboard"
+          }
+        ],
+        "priority": "low",
+        "related_data_testids": [
+          "login-remember-me",
+          "login-email-input",
+          "login-password-input",
+          "login-submit-btn"
+        ]
+      },
+      {
+        "scenario_name": "Rate Limiting",
+        "tags": [
+          "negative"
+        ],
+        "steps": [
+          {
+            "keyword": "And",
+            "step": "Enter invalid email and password 5 times"
+          },
+          {
+            "keyword": "And",
+            "step": "Verify account lockout message"
+          }
+        ],
+        "priority": "medium",
+        "related_data_testids": [
+          "login-email-input",
+          "login-password-input",
+          "login-submit-btn",
+          "login-error-banner"
+        ]
+      },
+      {
+        "scenario_name": "Accessibility",
+        "tags": [
+          "accessibility"
+        ],
+        "steps": [
+          {
+            "keyword": "And",
+            "step": "Verify page meets WCAG 2.1 AA standards"
+          }
+        ],
+        "priority": "high",
+        "related_data_testids": []
+      }
+    ],
+    "automation_test_cases": [
+      {
+        "test_id": "TC-001",
+        "test_name": "Valid Login",
+        "description": "Test valid login functionality",
+        "related_scenario": "Valid Login",
+        "priority": "high",
+        "tags": [
+          "positive"
+        ],
+        "data_testids": [
+          "login-email-input",
+          "login-password-input",
+          "login-submit-btn"
+        ],
+        "preconditions": [
+          "User has valid email and password"
+        ],
+        "steps": [
+          "Enter valid email and password",
+          "Click submit button"
+        ],
+        "expected_results": [
+          "Redirect to /dashboard"
+        ],
+        "assertions": [
+          "Verify redirect to /dashboard"
+        ]
+      },
+      {
+        "test_id": "TC-002",
+        "test_name": "Invalid Email",
+        "description": "Test invalid email functionality",
+        "related_scenario": "Invalid Email",
+        "priority": "medium",
+        "tags": [
+          "negative"
+        ],
+        "data_testids": [
+          "login-email-input",
+          "login-password-input",
+          "login-submit-btn",
+          "login-error-banner"
+        ],
+        "preconditions": [
+          "User has invalid email and valid password"
+        ],
+        "steps": [
+          "Enter invalid email and valid password",
+          "Click submit button"
+        ],
+        "expected_results": [
+          "Error message"
+        ],
+        "assertions": [
+          "Verify error message"
+        ]
+      },
+      {
+        "test_id": "TC-003",
+        "test_name": "Invalid Password",
+        "description": "Test invalid password functionality",
+        "related_scenario": "Invalid Password",
+        "priority": "medium",
+        "tags": [
+          "negative"
+        ],
+        "data_testids": [
+          "login-email-input",
+          "login-password-input",
+          "login-submit-btn",
+          "login-error-banner"
+        ],
+        "preconditions": [
+          "User has valid email and invalid password"
+        ],
+        "steps": [
+          "Enter valid email and invalid password",
+          "Click submit button"
+        ],
+        "expected_results": [
+          "Error message"
+        ],
+        "assertions": [
+          "Verify error message"
+        ]
+      },
+      {
+        "test_id": "TC-004",
+        "test_name": "Empty Fields",
+        "description": "Test empty fields functionality",
+        "related_scenario": "Empty Fields",
+        "priority": "low",
+        "tags": [
+          "negative"
+        ],
+        "data_testids": [
+          "login-email-input",
+          "login-password-input",
+          "login-submit-btn",
+          "login-error-banner"
+        ],
+        "preconditions": [
+          "User leaves email and password fields empty"
+        ],
+        "steps": [
+          "Leave email and password fields empty",
+          "Click submit button"
+        ],
+        "expected_results": [
+          "Error message"
+        ],
+        "assertions": [
+          "Verify error message"
+        ]
+      },
+      {
+        "test_id": "TC-005",
+        "test_name": "Forgot Password",
+        "description": "Test forgot password functionality",
+        "related_scenario": "Forgot Password",
+        "priority": "low",
+        "tags": [
+          "positive"
+        ],
+        "data_testids": [
+          "login-forgot-password"
+        ],
+        "preconditions": [
+          "User clicks forgot password link"
+        ],
+        "steps": [
+          "Click forgot password link"
+        ],
+        "expected_results": [
+          "Redirect to forgot password page"
+        ],
+        "assertions": [
+          "Verify redirect to forgot password page"
+        ]
+      },
+      {
+        "test_id": "TC-006",
+        "test_name": "Remember Me",
+        "description": "Test remember me functionality",
+        "related_scenario": "Remember Me",
+        "priority": "low",
+        "tags": [
+          "positive"
+        ],
+        "data_testids": [
+          "login-remember-me",
+          "login-email-input",
+          "login-password-input",
+          "login-submit-btn"
+        ],
+        "preconditions": [
+          "User checks remember me checkbox"
+        ],
+        "steps": [
+          "Check remember me checkbox",
+          "Enter valid email and password",
+          "Click submit button"
+        ],
+        "expected_results": [
+          "Redirect to /dashboard"
+        ],
+        "assertions": [
+          "Verify redirect to /dashboard"
+        ]
+      },
+      {
+        "test_id": "TC-007",
+        "test_name": "Rate Limiting",
+        "description": "Test rate limiting functionality",
+        "related_scenario": "Rate Limiting",
+        "priority": "medium",
+        "tags": [
+          "negative"
+        ],
+        "data_testids": [
+          "login-email-input",
+          "login-password-input",
+          "login-submit-btn",
+          "login-error-banner"
+        ],
+        "preconditions": [
+          "User enters invalid email and password 5 times"
+        ],
+        "steps": [
+          "Enter invalid email and password 5 times"
+        ],
+        "expected_results": [
+          "Account lockout message"
+        ],
+        "assertions": [
+          "Verify account lockout message"
+        ]
+      },
+      {
+        "test_id": "TC-008",
+        "test_name": "Accessibility",
+        "description": "Test accessibility functionality",
+        "related_scenario": "Accessibility",
+        "priority": "high",
+        "tags": [
+          "accessibility"
+        ],
+        "data_testids": [],
+        "preconditions": [
+          "Page meets WCAG 2.1 AA standards"
+        ],
+        "steps": [
+          "Verify page meets WCAG 2.1 AA standards"
+        ],
+        "expected_results": [
+          "Page meets WCAG 2.1 AA standards"
+        ],
+        "assertions": [
+          "Verify page meets WCAG 2.1 AA standards"
+        ]
+      }
+    ],
+    "smoke_tests": [
+      "TC-001",
+      "TC-002",
+      "TC-003"
+    ],
+    "regression_tests": [
+      "TC-001",
+      "TC-002",
+      "TC-003",
+      "TC-004",
+      "TC-005",
+      "TC-006",
+      "TC-007",
+      "TC-008"
+    ],
+    "page_objects": [
+      {
+        "class_name": "LoginPage",
+        "page_url": "/login",
+        "methods": [
+          "enterEmail",
+          "enterPassword",
+          "clickSubmitButton",
+          "clickForgotPasswordLink",
+          "checkRememberMeCheckbox"
+        ],
+        "data_testids_used": [
+          "login-email-input",
+          "login-password-input",
+          "login-submit-btn",
+          "login-forgot-password",
+          "login-remember-me"
+        ]
+      }
+    ],
+    "fixtures": [
+      {
+        "fixture_name": "validUser",
+        "description": "Valid user credentials",
+        "scope": "session"
+      },
+      {
+        "fixture_name": "invalidUser",
+        "description": "Invalid user credentials",
+        "scope": "session"
+      }
+    ],
+    "automation_strategy": [
+      "Playwright test suite with page objects and fixtures"
+    ],
+    "traceability": [
+      "{'requirement': 'Valid Login', 'flow': 'Login', 'scenario': 'Valid Login', 'automation_test_id': 'TC-001', 'data_testid': 'login-email-input'}"
+    ],
+    "test_data_requirements": [
+      "Valid user credentials",
+      "Invalid user credentials"
+    ],
+    "assumptions": [
+      "Users have valid email addresses and passwords"
+    ]
+  },
+  "context_analysis": {
+    "business_objective": "Implement a secure user login page for registered users",
+    "functional_requirments": [
+      "Login form with email and password fields",
+      "Client-side email validation",
+      "Inline validation errors for empty/malformed fields",
+      "Redirect to /dashboard on success",
+      "Display 'Invalid email or password' on failure",
+      "Rate limit after 5 failed attempts",
+      "Forgot Password? link",
+      "Remember Me checkbox"
+    ],
+    "non_functional_requirments": [
+      "Page load time under 2 seconds on 3G networks",
+      "WCAG 2.1 AA accessibility compliance",
+      "All API calls use HTTPS",
+      "Passwords never logged or stored in plain text"
+    ],
+    "business_rules": [
+      "Rate limiting: lock account for 15 minutes after 5 failed attempts",
+      "Remember Me extends session to 30 days"
+    ],
+    "actors": [
+      "Registered user"
+    ],
+    "ui_screens": [
+      "Login Page"
+    ],
+    "api_endpoints": [
+      "POST /api/auth/login"
+    ],
+    "dependencies": [],
+    "risks": [
+      "Security risks due to inadequate password storage or transmission"
+    ],
+    "assumptions": [
+      "Users have valid email addresses and passwords"
+    ]
+  },
+  "failure_analysis": {
+    "root_causes": [
+      "Missing data-testid attributes in the QA app",
+      "Insufficient wait time for elements to load"
+    ],
+    "severity": "critical",
+    "affected_tests": [
+      "login.page.ts",
+      "tests/pages/login.page.ts"
+    ],
+    "suggested_fixes": [
+      {
+        "file_name": "login.page.ts",
+        "issue": "Missing data-testid attribute",
+        "fix_description": "Add data-testid attribute to the email input field",
+        "code_snippet": "return this.page.getByTestId('login-email-input');"
+      },
+      {
+        "file_name": "login.page.ts",
+        "issue": "Insufficient wait time",
+        "fix_description": "Increase the wait time for the email input field to load",
+        "code_snippet": "await this.page.waitForTimeout(5000);"
+      },
+      {
+        "file_name": "login.page.ts",
+        "issue": "Missing data-testid attribute",
+        "fix_description": "Add data-testid attribute to the password input field",
+        "code_snippet": "return this.page.getByTestId('login-password-input');"
+      },
+      {
+        "file_name": "login.page.ts",
+        "issue": "Insufficient wait time",
+        "fix_description": "Increase the wait time for the password input field to load",
+        "code_snippet": "await this.page.waitForTimeout(5000);"
+      },
+      {
+        "file_name": "login.page.ts",
+        "issue": "Missing data-testid attribute",
+        "fix_description": "Add data-testid attribute to the remember me checkbox",
+        "code_snippet": "return this.page.getByTestId('login-remember-me');"
+      },
+      {
+        "file_name": "login.page.ts",
+        "issue": "Insufficient wait time",
+        "fix_description": "Increase the wait time for the remember me checkbox to load",
+        "code_snippet": "await this.page.waitForTimeout(5000);"
+      },
+      {
+        "file_name": "login.page.ts",
+        "issue": "Missing data-testid attribute",
+        "fix_description": "Add data-testid attribute to the forgot password link",
+        "code_snippet": "return this.page.getByTestId('login-forgot-password');"
+      },
+      {
+        "file_name": "login.page.ts",
+        "issue": "Insufficient wait time",
+        "fix_description": "Increase the wait time for the forgot password link to load",
+        "code_snippet": "await this.page.waitForTimeout(5000);"
+      },
+      {
+        "file_name": "login.page.ts",
+        "issue": "Missing data-testid attribute",
+        "fix_description": "Add data-testid attribute to the submit button",
+        "code_snippet": "return this.page.getByTestId('login-submit-btn');"
+      },
+      {
+        "file_name": "login.page.ts",
+        "issue": "Insufficient wait time",
+        "fix_description": "Increase the wait time for the submit button to load",
+        "code_snippet": "await this.page.waitForTimeout(5000);"
+      },
+      {
+        "file_name": "login.page.ts",
+        "issue": "Missing data-testid attribute",
+        "fix_description": "Add data-testid attribute to the error banner",
+        "code_snippet": "return this.page.getByTestId('login-error-banner');"
+      },
+      {
+        "file_name": "login.page.ts",
+        "issue": "Insufficient wait time",
+        "fix_description": "Increase the wait time for the error banner to load",
+        "code_snippet": "await this.page.waitForTimeout(5000);"
+      }
+    ],
+    "recommendations": [
+      "Verify that the QA app exposes the expected data-testid attributes",
+      "Increase the wait time for elements to load",
+      "Use a more robust waiting mechanism, such as waitForSelector or waitForFunction"
+    ],
+    "requires_human_intervention": true,
+    "summary": "The validation report indicates that the QA app is missing data-testid attributes and the automation code is experiencing timeouts while waiting for elements to load. The suggested fixes include adding data-testid attributes to the relevant elements and increasing the wait time for elements to load. The recommendations include verifying that the QA app exposes the expected data-testid attributes, increasing the wait time for elements to load, and using a more robust waiting mechanism."
+  },
+  "validation_report": {
+    "passed": false,
+    "total_checks": 23,
+    "passed_checks": 15,
+    "failed_checks": 8,
+    "issues": [
+      {
+        "severity": "info",
+        "category": "missing_assertion",
+        "file_name": "",
+        "line": null,
+        "message": "QA Test Architect case 'Accessibility' may not have a corresponding Playwright test.",
+        "suggestion": ""
+      },
+      {
+        "severity": "info",
+        "category": "missing_assertion",
+        "file_name": "",
+        "line": null,
+        "message": "QA Test Architect case 'Rate Limiting' may not have a corresponding Playwright test.",
+        "suggestion": ""
+      },
+      {
+        "severity": "error",
+        "category": "runtime",
+        "file_name": "",
+        "line": null,
+        "message": "Runtime check failed: testid:login-email-input \u2014 Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-email-input\").first\n",
+        "suggestion": "Ensure the QA app (Docker URL or uploaded package) exposes the expected data-testid attributes from the locator contract."
+      },
+      {
+        "severity": "error",
+        "category": "runtime",
+        "file_name": "",
+        "line": null,
+        "message": "Runtime check failed: testid:login-password-input \u2014 Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-password-input\").first\n",
+        "suggestion": "Ensure the QA app (Docker URL or uploaded package) exposes the expected data-testid attributes from the locator contract."
+      },
+      {
+        "severity": "error",
+        "category": "runtime",
+        "file_name": "",
+        "line": null,
+        "message": "Runtime check failed: testid:login-remember-me \u2014 Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-remember-me\").first\n",
+        "suggestion": "Ensure the QA app (Docker URL or uploaded package) exposes the expected data-testid attributes from the locator contract."
+      },
+      {
+        "severity": "error",
+        "category": "runtime",
+        "file_name": "",
+        "line": null,
+        "message": "Runtime check failed: testid:login-forgot-password \u2014 Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-forgot-password\").first\n",
+        "suggestion": "Ensure the QA app (Docker URL or uploaded package) exposes the expected data-testid attributes from the locator contract."
+      },
+      {
+        "severity": "error",
+        "category": "runtime",
+        "file_name": "",
+        "line": null,
+        "message": "Runtime check failed: testid:login-submit-btn \u2014 Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-submit-btn\").first\n",
+        "suggestion": "Ensure the QA app (Docker URL or uploaded package) exposes the expected data-testid attributes from the locator contract."
+      },
+      {
+        "severity": "error",
+        "category": "runtime",
+        "file_name": "",
+        "line": null,
+        "message": "Runtime check failed: testid:login-error-banner \u2014 Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-error-banner\").first\n",
+        "suggestion": "Ensure the QA app (Docker URL or uploaded package) exposes the expected data-testid attributes from the locator contract."
+      }
+    ],
+    "summary": "Validation FAILED: 15/23 checks passed. Locator coverage: 100%. BDD/automation coverage: 75%. Playwright against http://127.0.0.1:61090: 1/7 checks passed \u2014 Missing data-testid 'login-email-input'; Missing data-testid 'login-password-input'; Missing data-testid 'login-remember-me'",
+    "locator_coverage_percent": 100.0,
+    "bdd_coverage_percent": 75.0,
+    "runtime_passed": false,
+    "runtime_summary": "Playwright against http://127.0.0.1:61090: 1/7 checks passed \u2014 Missing data-testid 'login-email-input'; Missing data-testid 'login-password-input'; Missing data-testid 'login-remember-me'",
+    "runtime_base_url": "http://127.0.0.1:61090",
+    "runtime_checks": [
+      {
+        "name": "page_load",
+        "passed": true,
+        "detail": "Loaded http://127.0.0.1:61090"
+      },
+      {
+        "name": "testid:login-email-input",
+        "passed": false,
+        "detail": "Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-email-input\").first\n"
+      },
+      {
+        "name": "testid:login-password-input",
+        "passed": false,
+        "detail": "Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-password-input\").first\n"
+      },
+      {
+        "name": "testid:login-remember-me",
+        "passed": false,
+        "detail": "Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-remember-me\").first\n"
+      },
+      {
+        "name": "testid:login-forgot-password",
+        "passed": false,
+        "detail": "Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-forgot-password\").first\n"
+      },
+      {
+        "name": "testid:login-submit-btn",
+        "passed": false,
+        "detail": "Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-submit-btn\").first\n"
+      },
+      {
+        "name": "testid:login-error-banner",
+        "passed": false,
+        "detail": "Locator.wait_for: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"login-error-banner\").first\n"
+      }
+    ]
+  },
+  "tested_source_included": true,
+  "tested_source_name": "login_ui_package.zip"
+}

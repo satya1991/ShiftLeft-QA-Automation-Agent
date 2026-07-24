@@ -3,10 +3,6 @@ from datetime import datetime
 
 
 class JiraUser(BaseModel):
-    """
-    Represents a Jira user.
-    """
-
     account_id: str | None = None
     display_name: str
     email: str | None = None
@@ -14,10 +10,6 @@ class JiraUser(BaseModel):
 
 
 class JiraProject(BaseModel):
-    """
-    Represents a Jira project.
-    """
-
     id: str
     key: str
     name: str
@@ -25,10 +17,6 @@ class JiraProject(BaseModel):
 
 
 class JiraSprint(BaseModel):
-    """
-    Represents a Jira sprint.
-    """
-
     id: str | None = None
     name: str
     state: str | None = None
@@ -38,10 +26,6 @@ class JiraSprint(BaseModel):
 
 
 class JiraAttachment(BaseModel):
-    """
-    Represents a Jira attachment.
-    """
-
     id: str | None = None
     filename: str
     url: str | None = None
@@ -52,10 +36,6 @@ class JiraAttachment(BaseModel):
 
 
 class JiraComment(BaseModel):
-    """
-    Represents a Jira comment.
-    """
-
     id: str | None = None
     author: JiraUser | None = None
     body: str
@@ -64,19 +44,11 @@ class JiraComment(BaseModel):
 
 
 class JiraTransition(BaseModel):
-    """
-    Represents a Jira workflow transition.
-    """
-
     id: str
     name: str
 
 
 class JiraLinkedIssue(BaseModel):
-    """
-    Represents a linked Jira issue.
-    """
-
     key: str
     summary: str | None = None
     issue_type: str | None = None
@@ -85,10 +57,6 @@ class JiraLinkedIssue(BaseModel):
 
 
 class JiraMetadata(BaseModel):
-    """
-    Represents Jira metadata.
-    """
-
     labels: list[str] = Field(default_factory=list)
     components: list[str] = Field(default_factory=list)
     fix_versions: list[str] = Field(default_factory=list)
@@ -97,34 +65,23 @@ class JiraMetadata(BaseModel):
 
 
 class JiraStory(BaseModel):
-    """
-    Represents a Jira Story/Task/Bug.
-    """
-
     key: str
     project: str
-
     summary: str
     description: str | None = None
-
     issue_type: str
     status: str
     priority: str | None = None
     resolution: str | None = None
-
     reporter: JiraUser | None = None
     assignee: JiraUser | None = None
     creator: JiraUser | None = None
-
     sprint: JiraSprint | None = None
     epic: str | None = None
     story_points: int | None = None
-
     comments: list[JiraComment] = Field(default_factory=list)
     attachments: list[JiraAttachment] = Field(default_factory=list)
     linked_issues: list[JiraLinkedIssue] = Field(default_factory=list)
-
     metadata: JiraMetadata = Field(default_factory=JiraMetadata)
-
     created: datetime | None = None
     updated: datetime | None = None

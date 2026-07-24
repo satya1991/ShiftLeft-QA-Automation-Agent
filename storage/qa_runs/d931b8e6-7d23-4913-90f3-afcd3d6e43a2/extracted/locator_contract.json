@@ -1,0 +1,48 @@
+{
+  "feature_name": "user-login",
+  "pages": [
+    {
+      "page_name": "Login Page",
+      "page_url": "/login",
+      "locators": [
+        {
+          "element_name": "Email Input",
+          "data_testid": "login-email-input",
+          "element_type": "input",
+          "description": "Email address field"
+        },
+        {
+          "element_name": "Password Input",
+          "data_testid": "login-password-input",
+          "element_type": "input",
+          "description": "Password field"
+        },
+        {
+          "element_name": "Remember Me",
+          "data_testid": "login-remember-me",
+          "element_type": "checkbox",
+          "description": "Remember me checkbox"
+        },
+        {
+          "element_name": "Forgot Password Link",
+          "data_testid": "login-forgot-password",
+          "element_type": "link",
+          "description": "Forgot password link"
+        },
+        {
+          "element_name": "Submit Button",
+          "data_testid": "login-submit-btn",
+          "element_type": "button",
+          "description": "Sign in button"
+        },
+        {
+          "element_name": "Error Banner",
+          "data_testid": "login-error-banner",
+          "element_type": "alert",
+          "description": "Error message banner"
+        }
+      ]
+    }
+  ],
+  "shared_components": []
+}
